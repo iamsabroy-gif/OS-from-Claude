@@ -604,26 +604,47 @@ test('lock screen: PIN is stored with PBKDF2, wrong PIN fails, an old-style PIN 
   await page.close();
 });
 
-test('Browser: search sites become a search, and a page with little text says why',async()=>{
+test('Browser: draws the page itself, safely; links and forms come back; Text view; search addresses',async()=>{
   const {page,errors}=await boot();
-  // No Firecrawl in tests: stand in for the two web calls.
+  // No Firecrawl in tests: stand in for the web calls.
   await page.evaluate(()=>{window.__calls=[];
-    window.webSearch=async q=>{__calls.push('search:'+q);return [{title:'Result',url:'https://example.com/',desc:'An example'}]};
-    window.readPage=async url=>{__calls.push('read:'+url);return url.includes('thin')?{url,title:'Thin',md:'[Sign in](https://x.com/a) What is on your mind?'}:{url,title:'Article',md:'# Article\n\n'+'A long paragraph of real text. '.repeat(20)}}});
-  const go=async v=>{await page.locator('.win.top .ad').fill(v);await page.locator('.win.top .ad').press('Enter');await page.waitForTimeout(150)};
+    const html=`<html><head><title>Shop</title><link rel="stylesheet" href="/s.css"><script>parent.__ran=1</script></head>
+      <body onload="parent.__ran=1"><h1 id="t">Welcome</h1><a id="in" href="/next">Next page</a> <a id="js" href="javascript:parent.__ran=1">bad</a>
+      <img src="https://x.example/p.png" onerror="parent.__ran=1"><form id="sf" action="/find"><input name="q" value="red shoes"><button>Find</button></form>
+      <form id="pf" method="post" action="/buy"><button>Buy</button></form><input type="file" id="up"><iframe src="https://x.example"></iframe></body></html>`;
+    window.readHtmlPage=async url=>{__calls.push('read:'+url);return {url,final:'https://shop.example/home',title:'Shop',html,md:url.includes('next')?'# Next\n\n'+'Real text. '.repeat(40):'Welcome'}};
+    window.readCss=async u=>{__calls.push('css:'+u);return 'h1{color:rgb(1,2,3)}'};
+    window.webSearch=async q=>{__calls.push('search:'+q);return [{title:'Result',url:'https://example.com/',desc:'An example'}]}});
+  const go=async v=>{await page.locator('.win.top .ad').fill(v);await page.locator('.win.top .ad').press('Enter');await page.waitForTimeout(300)};
   await page.evaluate(()=>openApp('browser'));
-  assert.deepEqual(await page.evaluate(()=>['google.com','https://www.google.co.in/search?q=cats+dogs','duckduckgo.com/?q=owls','google.com/maps','example.com'].map(searchSiteQuery)),['','cats dogs','owls',null,null]);
-  await go('https://www.google.com');
-  assert.match(await page.locator('.win.top .brw').innerText(),/google\.com is a search page/);
-  assert.deepEqual(await page.evaluate(()=>__calls),[],'the home page is not fetched');
-  await go('https://www.google.com/search?q=weather+today');
-  assert.deepEqual(await page.evaluate(()=>__calls),['search:weather today']);
-  assert.equal(await page.locator('.win.top .res a').count(),1);
-  await go('https://example.com/thin');
+  await go('shop.example');
+  const fr=page.frameLocator('.win.top iframe.pg');
+  await fr.locator('#t').waitFor();
+  assert.equal(await fr.locator('#t').evaluate(n=>getComputedStyle(n).color),'rgb(1, 2, 3)','the site stylesheet is built in');
+  assert.deepEqual(await page.evaluate(()=>__calls),['read:shop.example','css:https://shop.example/s.css']);
+  assert.equal(await fr.locator('iframe,body[onload],img[onerror],a[href^="javascript"]').count(),0,'frames, handlers and javascript: links are removed');
+  assert.equal(await fr.locator('#up').isVisible(),false,'file pickers are hidden');
+  assert.equal(await page.evaluate(()=>window.__ran),undefined,'none of the page scripts ran');
+  // A link inside the page opens in the Browser; so does a GET form, as an address with its fields.
+  await fr.locator('#in').click();await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>__calls.filter(c=>c.startsWith('read:')).at(-1)),'read:https://shop.example/next');
+  await page.locator('.win.top .bk').click();await page.waitForTimeout(200);
+  await page.frameLocator('.win.top iframe.pg').locator('#sf button').click();await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>__calls.filter(c=>c.startsWith('read:')).at(-1)),'read:https://shop.example/find?q=red+shoes');
+  await page.locator('.win.top .bk').click();await page.waitForTimeout(200);
+  await page.frameLocator('.win.top iframe.pg').locator('#pf button').click();await page.waitForTimeout(300);
+  assert.match(await page.locator('#toasts').innerText(),/cannot do/,'a form that sends data explains itself');
+  // Text view shows the text, and a page with little text says why.
+  await page.locator('.win.top .vw').click();
+  assert.equal(await page.locator('.win.top iframe.pg').count(),0);
   assert.match(await page.locator('.win.top .brw').innerText(),/little to read/);
-  assert.equal(await page.locator('.win.top .thin a[target=_blank]').getAttribute('href'),'https://example.com/thin');
-  await go('https://example.com/article');
-  assert.equal(await page.locator('.win.top .thin').count(),0,'a normal page has no note');
+  await page.locator('.win.top .vw').click();
+  assert.equal(await page.locator('.win.top iframe.pg').count(),1);
+  // Search addresses run the Browser's own search.
+  assert.deepEqual(await page.evaluate(()=>['google.com','https://www.google.co.in/search?q=cats+dogs','duckduckgo.com/?q=owls','google.com/maps','example.com'].map(searchSiteQuery)),['','cats dogs','owls',null,null]);
+  await go('https://www.google.com/search?q=weather+today');
+  assert.equal(await page.evaluate(()=>__calls.at(-1)),'search:weather today');
+  assert.equal(await page.locator('.win.top .res a').count(),1);
   assert.deepEqual(errors,[]);
   await page.close();
 });
