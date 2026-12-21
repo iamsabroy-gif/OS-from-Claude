@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="os.css">
-<link rel="preload" href="os.js" as="script">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","shortcuts","notifications","menu-bar"]}</script>
 </head>
 <body>
@@ -61,7 +60,60 @@
  </div>
 </div>
 
-<script src="os.js"></script>
+<!-- The OS, in load order. Every file shares top-level names with the others; keep this order. -->
+<script src="js/core.js"></script>
+<script src="js/claude.js"></script>
+<script src="apps/terminal.js"></script>
+<script src="apps/files.js"></script>
+<script src="apps/editor.js"></script>
+<script src="apps/tasks.js"></script>
+<script src="apps/calendar.js"></script>
+<script src="apps/clock.js"></script>
+<script src="apps/paint.js"></script>
+<script src="apps/code.js"></script>
+<script src="apps/sounds.js"></script>
+<script src="apps/mines.js"></script>
+<script src="js/web.js"></script>
+<script src="apps/weather.js"></script>
+<script src="apps/browser.js"></script>
+<script src="apps/music.js"></script>
+<script src="apps/photos.js"></script>
+<script src="apps/store.js"></script>
+<script src="apps/notes.js"></script>
+<script src="apps/calculator.js"></script>
+<script src="apps/settings.js"></script>
+<script src="js/window-switcher.js"></script>
+<script src="js/desktop.js"></script>
+<script src="js/languages.js"></script>
+<script src="js/accessibility.js"></script>
+<script src="apps/automations.js"></script>
+<script src="apps/docs.js"></script>
+<script src="apps/sheets.js"></script>
+<script src="apps/games.js"></script>
+<script src="apps/shared.js"></script>
+<script src="apps/recorder.js"></script>
+<script src="apps/developer.js"></script>
+<script src="js/settings-pages.js"></script>
+<script src="js/import.js"></script>
+<script src="apps/history.js"></script>
+<script src="js/connectors.js"></script>
+<script src="apps/help.js"></script>
+<script src="js/privacy.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/notifications.js"></script>
+<script src="js/mail-watch.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/python.js"></script>
+<script src="js/helpers.js"></script>
+<script src="apps/mail.js"></script>
+<script src="js/google-calendar.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/app-sharing.js"></script>
+<script src="apps/computer.js"></script>
+<script src="apps/today.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/boot.js"></script>
 
 </body>
 </html>

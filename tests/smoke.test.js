@@ -133,3 +133,14 @@ test('Text Editor: undo history survives autosave',async()=>{
   assert.deepEqual(errors,[]);
   await page.close();
 });
+
+test('index.html loads every script file exactly once',()=>{
+  const fs=require('node:fs');const root=path.resolve(__dirname,'..');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const loaded=[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
+  const onDisk=['js','apps'].flatMap(d=>fs.readdirSync(path.join(root,d)).filter(f=>f.endsWith('.js')).map(f=>d+'/'+f));
+  assert.deepEqual([...new Set(loaded)].length,loaded.length,'a file is loaded twice');
+  assert.deepEqual(onDisk.filter(f=>!loaded.includes(f)),[],'files not loaded by index.html');
+  assert.deepEqual(loaded.filter(f=>!onDisk.includes(f)),[],'index.html loads files that do not exist');
+  assert.equal(loaded.at(-1),'js/boot.js','boot.js must load last');
+});

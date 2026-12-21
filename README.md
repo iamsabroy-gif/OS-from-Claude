@@ -4,9 +4,14 @@ A desktop operating system in the browser with Claude built in. Apps include Cla
 
 ## Files
 
-- `index.html`: page shell (top bar, widgets, boot screen)
+- `index.html`: page shell (top bar, widgets, boot screen) and the script load order
 - `os.css`: styles
-- `os.js`: the whole OS and its apps
+- `js/`: the system: `core.js` (helpers, storage, window manager), `claude.js`, `desktop.js`,
+  `sync.js`, `languages.js`, `boot.js` (loads last) and smaller pieces
+- `apps/`: one file per app, e.g. `files.js`, `docs.js`, `sheets.js`, `paint.js`, `mail.js`
+
+The scripts are plain classic scripts that share top-level names, loaded in order by `index.html`.
+Code that runs while a file loads may only use names from files loaded before it.
 
 ## Source
 
