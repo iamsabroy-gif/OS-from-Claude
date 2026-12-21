@@ -650,3 +650,4 @@ html.bigcur input,html.bigcur textarea,html.bigcur [contenteditable]{cursor:text
 #ov .empty{color:rgba(255,255,255,.8);padding:40px 0;text-align:center}
 #ov .ovtip{color:rgba(255,255,255,.7);font-size:13px;margin:16px 0 0}
 @media(pointer:coarse){#ov .ovx{opacity:1}#ctx .wl .wx{opacity:1}}
+.brw .thin{display:grid;gap:6px;justify-items:start;margin:0 0 14px}.brw .thin .mut{font-size:13px}.brw .thin a.btn{text-decoration:none;color:inherit}

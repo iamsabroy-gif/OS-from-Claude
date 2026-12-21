@@ -603,3 +603,27 @@ test('lock screen: PIN is stored with PBKDF2, wrong PIN fails, an old-style PIN 
   assert.deepEqual(errors,[]);
   await page.close();
 });
+
+test('Browser: search sites become a search, and a page with little text says why',async()=>{
+  const {page,errors}=await boot();
+  // No Firecrawl in tests: stand in for the two web calls.
+  await page.evaluate(()=>{window.__calls=[];
+    window.webSearch=async q=>{__calls.push('search:'+q);return [{title:'Result',url:'https://example.com/',desc:'An example'}]};
+    window.readPage=async url=>{__calls.push('read:'+url);return url.includes('thin')?{url,title:'Thin',md:'[Sign in](https://x.com/a) What is on your mind?'}:{url,title:'Article',md:'# Article\n\n'+'A long paragraph of real text. '.repeat(20)}}});
+  const go=async v=>{await page.locator('.win.top .ad').fill(v);await page.locator('.win.top .ad').press('Enter');await page.waitForTimeout(150)};
+  await page.evaluate(()=>openApp('browser'));
+  assert.deepEqual(await page.evaluate(()=>['google.com','https://www.google.co.in/search?q=cats+dogs','duckduckgo.com/?q=owls','google.com/maps','example.com'].map(searchSiteQuery)),['','cats dogs','owls',null,null]);
+  await go('https://www.google.com');
+  assert.match(await page.locator('.win.top .brw').innerText(),/google\.com is a search page/);
+  assert.deepEqual(await page.evaluate(()=>__calls),[],'the home page is not fetched');
+  await go('https://www.google.com/search?q=weather+today');
+  assert.deepEqual(await page.evaluate(()=>__calls),['search:weather today']);
+  assert.equal(await page.locator('.win.top .res a').count(),1);
+  await go('https://example.com/thin');
+  assert.match(await page.locator('.win.top .brw').innerText(),/little to read/);
+  assert.equal(await page.locator('.win.top .thin a[target=_blank]').getAttribute('href'),'https://example.com/thin');
+  await go('https://example.com/article');
+  assert.equal(await page.locator('.win.top .thin').count(),0,'a normal page has no note');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
