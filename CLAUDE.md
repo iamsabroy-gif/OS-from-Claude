@@ -16,16 +16,18 @@ from the last sync.
 ## At the start of every session
 1. `get_artifact` on the slug. If its version differs from `synced_version`, the artifact
    was changed elsewhere: use `list_files` and read every file with `read_file` (`paths`), copy them into the
-   repo, update `.artifact-sync.json` (version + sha256 of each file), commit and push.
+   repo, run `scripts/sync-record.sh <version>`, commit and push.
 2. Run `scripts/sync-status.sh`. "changed" files are repo edits not yet published to the artifact.
 
 ## After changing app files
-1. Commit and push to git.
-2. Run `npm test`. Publish the changed files to the artifact with `publish_files`
+1. Run `npm test`. Do not commit or publish while it fails.
+2. Commit and push to git.
+3. Publish the changed files to the artifact with `publish_files`
    (slug above, `base_version` = `synced_version`, `as` = the path, e.g. `apps/files.js`;
    list deleted files in `remove`).
    On a version conflict, pull the artifact first (step 1 above), merge, then publish.
-3. Write the new version and the new hashes into `.artifact-sync.json`, commit and push.
+4. Run `scripts/sync-record.sh <new version>` (it writes the version and every file's hash into
+   `.artifact-sync.json`), then commit and push.
 
 Never publish an artifact version that is not also committed, and never leave a pulled
 artifact version uncommitted.

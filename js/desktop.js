@@ -159,7 +159,18 @@ addEventListener('keydown',e=>{
  if(e.key==='Escape'){closeSpot();closeMenus()}
 });
 
-async function pinHash(pin){const b=await crypto.subtle.digest('SHA-256',enc.encode('claude-os-pin:'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+// The PIN is stored as PBKDF2-SHA256 with a random salt: "pbkdf2$<iterations>$<salt hex>$<hash hex>".
+// PINs set before this were one SHA-256 with a fixed salt. They still unlock, and are re-hashed the first time they do.
+const PIN_ITER=310000;
+const toHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const fromHex=h=>new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16)));
+async function pinHash(pin,salt=crypto.getRandomValues(new Uint8Array(16)),iter=PIN_ITER){
+ const k=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);
+ return 'pbkdf2$'+iter+'$'+toHex(salt)+'$'+toHex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,256))}
+async function pinCheck(pin,stored){stored=String(stored||'');
+ const m=stored.match(/^pbkdf2\$(\d+)\$([0-9a-f]+)\$[0-9a-f]+$/);
+ if(m)return await pinHash(pin,fromHex(m[2]),+m[1])===stored;
+ return toHex(await crypto.subtle.digest('SHA-256',enc.encode('claude-os-pin:'+pin)))===stored}
 function drawLock(){if(!LOCK.on)return;const L=$('#lock'),d=new Date(),nm=(settings.name||'').trim()||'You';
  $('.lt',L).textContent=d.toLocaleTimeString([], tOpt({hour:'numeric',minute:'2-digit'}));$('.ld',L).textContent=d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
  $('.av',L).textContent=nm[0].toUpperCase();$('.av',L).style.background=/^#[0-9a-f]{6}$/i.test(settings.avatar)?settings.avatar:'var(--acc)';$('.ln',L).textContent=nm}
@@ -168,8 +179,8 @@ function lockNow(){if(LOCK.on)return;LOCK.on=true;closeSpot();closeMenus();const
  voice.state==='listening'&&dict?.stop?.().catch(()=>{});setTimeout(()=>(has?$('input',L):$('.lu',L)).focus(),60)}
 function unlock(){LOCK.on=false;$('#lock').classList.remove('on');lastAct=Date.now()}
 $('#lock .lu').onclick=unlock;
-$('#lock .lf').onsubmit=async e=>{e.preventDefault();const i=$('#lock input');const ok=await pinHash(i.value)===settings.pin;i.value='';
- if(ok)unlock();else{const k=$('#lock .lk');k.classList.remove('bad');void k.offsetWidth;k.classList.add('bad');$('#lock .lm').textContent='That PIN is not right.'}};
+$('#lock .lf').onsubmit=async e=>{e.preventDefault();const i=$('#lock input');const pin=i.value,ok=await pinCheck(pin,settings.pin);i.value='';
+ if(ok){if(!settings.pin.startsWith('pbkdf2$')){settings.pin=await pinHash(pin);saveSettings()}unlock()}else{const k=$('#lock .lk');k.classList.remove('bad');void k.offsetWidth;k.classList.add('bad');$('#lock .lm').textContent='That PIN is not right.'}};
 let lastAct=Date.now();['pointerdown','keydown','wheel'].forEach(t=>addEventListener(t,()=>{if(!LOCK.on)lastAct=Date.now()},{passive:true,capture:true}));
 setInterval(()=>{if(!LOCK.on&&+settings.autolock>0&&Date.now()-lastAct>settings.autolock*60000)lockNow();if(!document.hidden)drawLock()},15000);
 const greet=()=>{const h=new Date().getHours(),n=(settings.name||'').trim();return n?`Good ${h<5?'evening':h<12?'morning':h<17?'afternoon':'evening'}, ${n}`:''};

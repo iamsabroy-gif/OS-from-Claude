@@ -48,7 +48,8 @@ APPS.mini={id:'mini',name:'App',icon:'store',bg:'#0f8a8a',w:640,h:540,multi:true
  const load=()=>{const m=S.items.get(id);if(!m||m.type!=='miniapp'){closeWin(W);return}W.title(m.name);if(m.html===html)return;html=m.html;
   const boot=miniBoot(m);
   fr.srcdoc=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,x=>x+boot):boot+html};
- const onMsg=e=>{if(e.source!==fr.contentWindow||!e.data||e.data.__cos!==1)return;const m=S.items.get(id);if(!m)return;
+ // Only this app's own frame: it is sandboxed without allow-same-origin, so its origin is always "null".
+ const onMsg=e=>{if(e.source!==fr.contentWindow||e.origin!=='null'||!e.data||e.data.__cos!==1)return;const m=S.items.get(id);if(!m)return;
   if(e.data.req){miniReq(m,e.data,fr);return}
   if('save' in e.data){const j=JSON.stringify(e.data.save)||'';if(j.length>60000){toast(m.name+' tried to save more than 50 KB, so it was not saved.',APPS.store);return}clearTimeout(t);t=setTimeout(()=>{const c=S.items.get(id);if(c)put({...c,data:e.data.save})},400)}
   if(e.data.notify)toast(e.data.notify,miniApp(m),m.name)};

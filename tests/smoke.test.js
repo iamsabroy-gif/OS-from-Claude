@@ -134,6 +134,16 @@ test('Text Editor: undo history survives autosave',async()=>{
   await page.close();
 });
 
+test('no name is declared at the top level of two script files',()=>{
+  // The scripts share one global scope: a second function or var of the same name silently wins.
+  const fs=require('node:fs');const {topLevelNames}=require('./top-level-names.js');const root=path.resolve(__dirname,'..');
+  const files=[...fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
+  const where=new Map();
+  for(const f of files)for(const {name} of topLevelNames(fs.readFileSync(path.join(root,f),'utf8')))where.set(name,[...(where.get(name)||[]),f]);
+  assert.ok(where.size>300,'the scanner found only '+where.size+' names, so it is probably broken');
+  assert.deepEqual([...where].filter(([,fs])=>fs.length>1).map(([n,fs])=>n+': '+fs.join(', ')),[]);
+});
+
 test('index.html loads every script file exactly once',()=>{
   const fs=require('node:fs');const root=path.resolve(__dirname,'..');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -566,6 +576,30 @@ test('windows: dock count and list, per-app actions, Show all windows, app switc
   await ed.click();
   assert.notEqual(await page.evaluate(()=>WM.top.key),a);
   assert.equal(await page.locator('#ctx.on').count(),0);
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('lock screen: PIN is stored with PBKDF2, wrong PIN fails, an old-style PIN unlocks and is upgraded',async()=>{
+  const {page,errors}=await boot();
+  const unlockWith=async pin=>{await page.locator('#lock.on input').fill(pin);await page.locator('#lock.on input').press('Enter');await page.waitForTimeout(800)};
+  await page.evaluate(()=>openApp('set',{page:'profile'}));
+  const f=page.locator('.win.top form.pinf');await f.waitFor();
+  await f.locator('input').fill('2468');await f.locator('input').press('Enter');
+  await page.waitForFunction(()=>settings.pin.startsWith('pbkdf2$'));
+  const stored=await page.evaluate(()=>settings.pin);
+  assert.match(stored,/^pbkdf2\$310000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+  await page.evaluate(()=>lockNow());
+  await unlockWith('1111');
+  assert.equal(await page.locator('#lock.on').count(),1,'a wrong PIN keeps it locked');
+  await unlockWith('2468');
+  assert.equal(await page.locator('#lock.on').count(),0,'the right PIN unlocks');
+  // A PIN saved by an older version (one SHA-256 with a fixed salt) still works, and is re-saved as PBKDF2.
+  await page.evaluate(async()=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('claude-os-pin:1357'));
+    settings.pin=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');lockNow()});
+  await unlockWith('1357');
+  assert.equal(await page.locator('#lock.on').count(),0);
+  assert.match(await page.evaluate(()=>settings.pin),/^pbkdf2\$/);
   assert.deepEqual(errors,[]);
   await page.close();
 });

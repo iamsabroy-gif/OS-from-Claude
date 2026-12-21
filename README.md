@@ -12,6 +12,7 @@ A desktop operating system in the browser with Claude built in. Apps include Cla
 
 The scripts are plain classic scripts that share top-level names, loaded in order by `index.html`.
 Code that runs while a file loads may only use names from files loaded before it.
+No name may be declared at the top level of two files; a test checks this.
 
 ## Source
 
@@ -21,6 +22,21 @@ Open `index.html` in a browser to run it. Features that call Claude or connector
 
 ## Tests
 
-`npm install && npx playwright install chromium && npm test` boots the OS in headless Chromium,
+`npm ci && npx playwright install chromium && npm test` boots the OS in headless Chromium,
 opens every app, and checks undo/redo in Paint, Sheets, Files and the Text Editor.
 The same tests run on GitHub on every push (`.github/workflows/test.yml`).
+
+## Artifact sync
+
+The same files live in the Claude artifact. `scripts/sync-status.sh` lists files changed since the
+last sync, and `scripts/sync-record.sh <version>` records a sync. See `CLAUDE.md` for the steps.
+
+## Permissions
+
+The artifact's manifest (`index.html`) asks Claude for full access, shortcuts, notifications and the
+menu bar, so that Claude can act on the OS and reach the connectors you turn on.
+
+## Copyright
+
+Copyright © iamsabroy-gif. All rights reserved. No license is granted to copy, modify or
+redistribute this code.

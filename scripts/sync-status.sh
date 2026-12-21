@@ -4,10 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
-for f in $(node -e 'console.log(Object.keys(require("./.artifact-sync.json").files).join(" "))'); do
-  want=$(node -e "console.log(require('./.artifact-sync.json').files['$f'])")
-  have=$(sha256sum "$f" | cut -d' ' -f1)
+while IFS=$'\t' read -r f want; do
+  have=$(sha256sum -- "$f" | cut -d' ' -f1)
   if [ "$want" = "$have" ]; then echo "same     $f"; else echo "changed  $f"; status=1; fi
-done
-echo "last synced artifact version: $(node -e 'console.log(require("./.artifact-sync.json").synced_version)')"
+done < <(jq -r '.files | to_entries[] | "\(.key)\t\(.value)"' .artifact-sync.json)
+echo "last synced artifact version: $(jq -r '.synced_version' .artifact-sync.json)"
 exit $status

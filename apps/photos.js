@@ -1,7 +1,6 @@
 // Claude OS · apps/photos.js · App: photos.
 // Classic script: shares top-level names with the other files. index.html loads them in a fixed order.
 const PHOTO_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-function dataBlob(d){const [h,b]=d.split(',');const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:h.slice(5,h.indexOf(';'))})}
 async function shrink(file,max,limit){const bm=await createImageBitmap(file);const sc=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close?.();
  let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>limit&&q>.35){q-=.12;d=c.toDataURL('image/jpeg',q)}return d}
 async function tagPhoto(id){const p=S.items.get(id);if(!p)return;const s=await getSample();const lim=await s.limits?.();if(lim&&!lim.images)throw {message:'Claude cannot look at pictures in this view.'};

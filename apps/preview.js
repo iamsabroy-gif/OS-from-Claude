@@ -8,6 +8,7 @@ const BIN_MAX=30e6,binLocalMax=()=>S.mode==='db'?7e5:15e5;
 const fmtSize=n=>!n&&n!==0?'':n<1024?n+' B':n<1048576?(n/1024).toFixed(n<10240?1:0)+' KB':(n/1048576).toFixed(1)+' MB';
 function binKind(f){const m=f.mime||'',n=f.name||'';return /pdf/.test(m)||/\.pdf$/i.test(n)?'pdf':/^video\//.test(m)?'video':/^audio\//.test(m)?'audio':/^image\//.test(m)?'image':'other'}
 function binLabel(f){const k=binKind(f),ext=(String(f.name).match(/\.(\w{1,6})$/)||[])[1];return [{pdf:'PDF',video:'Video',audio:'Audio',image:'Image'}[k]||(ext?ext.toUpperCase():'File'),fmtSize(f.size)].filter(Boolean).join(' · ')}
+// A Blob from a data: URL. Photos uses it too.
 function dataBlob(d,type){const s=String(d),c=s.indexOf(','),bin=atob(s.slice(c+1)),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
  return new Blob([u],{type:type||(s.slice(0,c).match(/data:([^;,]+)/)||[])[1]||'application/octet-stream'})}
 const readDataURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});

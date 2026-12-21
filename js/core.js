@@ -145,6 +145,7 @@ const S={items:new Map(),db:null,col:null,mode:'local',timers:{},listeners:new S
 SYSFILES.forEach(f=>S.items.set(f.id,{...f}));
 const LSK='claude-os-v1';
 const all=t=>[...S.items.values()].filter(x=>x.type===t);
+// d.files is the format the first versions of Claude OS saved; keep reading it so old local data still loads.
 function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LSK)||'null');if(d){(d.files||[]).forEach(f=>S.items.set(f.id,{type:'file',...f}));(d.items||[]).forEach(x=>S.items.set(x.id,x));Object.assign(settings,d.settings||{})}}catch(e){}}
 let lsT;function lsSave(){if(S.mode!=='local')return;clearTimeout(lsT);lsT=setTimeout(lsWrite,400)}
 function lsWrite(){clearTimeout(lsT);if(S.mode!=='local')return;try{localStorage.setItem(LSK,JSON.stringify({items:[...S.items.values()].filter(x=>!x.system),settings}))}catch(e){toast('This browser is out of space for Claude OS.',APPS.set)}}
@@ -159,7 +160,10 @@ function ensureFolder(n){n=String(n||'').trim().replace(/[\/]/g,'-').slice(0,60)
 function uniqueName(n){n=String(n||'Untitled.txt').trim().slice(0,120)||'Untitled.txt';const m=n.match(/^(.*?)(\.[^.]*)?$/);let out=n,i=2;while(visibleFiles().some(f=>f.name.toLowerCase()===out.toLowerCase()))out=`${m[1]} ${i++}${m[2]||''}`;return out}
 function findFile(name){const n=String(name||'').trim().toLowerCase();return visibleFiles().find(f=>f.name.toLowerCase()===n)||visibleFiles().find(f=>f.name.toLowerCase()===n+'.txt')}
 const newId=p=>(p||'f')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const DRIVE_CAP=100*1024*1024;
+// The drive holds 100 MB once it syncs to the account. Until then everything sits in this browser's local storage,
+// which browsers cap at about 5 MB for a page, so that is the honest limit while saving locally.
+const DRIVE_CAP=100*1024*1024,LOCAL_CAP=5*1024*1024;
+const driveCap=()=>S.mode==='db'?DRIVE_CAP:LOCAL_CAP;
 const enc=new TextEncoder();
 const fmtBytes=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(b<10240?1:0)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
 const KINDS=[['file','Files','#2f7ae5'],['note','Notes','#c88a12'],['task','Tasks','#d6416b'],['event','Events','#e0a020'],['chat','Claude chats','#e0673a'],['chatlog','Past chats','#b4713e'],['memory','Claude memory','#8a5cf6'],['doc','Docs','#2f7ae5'],['sheet','Sheets','#1f9d6e'],['rule','Automations','#e0a020'],['gamestats','Games','#3b3156'],['ver','Version history','#6b675f'],['photo','Photos','#e04a3a'],['wallpaper','Wallpaper','#1f9d6e'],['settings','Settings','#8a5cf6'],['system','System','#8d877d']];
@@ -167,7 +171,7 @@ let usage=null;
 function driveUsage(){if(usage)return usage;const by={},n={};KINDS.forEach(([k])=>{by[k]=0;n[k]=0});n.settings=1;
  for(const x of S.items.values()){const b=x.type==='wallpaper'||x.type==='photo'?(x.data||'').length+300:enc.encode(JSON.stringify(x)).length;const k=x.system?'system':x.type==='folder'?'file':(by[x.type]!=null&&x.type!=='settings'?x.type:'file');by[k]+=b;n[k]++}
  by.settings=enc.encode(JSON.stringify(settings)).length;
- const used=Object.values(by).reduce((a,b)=>a+b,0);return usage={by,n,used,cap:DRIVE_CAP,free:DRIVE_CAP-used}}
+ const used=Object.values(by).reduce((a,b)=>a+b,0);const cap=driveCap();return usage={by,n,used,cap,free:Math.max(0,cap-used)}}
 const diskBar=u=>KINDS.map(([k,,c])=>u.by[k]?`<i style="width:${(u.by[k]/u.cap*100).toFixed(4)}%;background:${c}"></i>`:'').join('');
 let rq;function changed(){usage=null;cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>S.listeners.forEach(fn=>{try{fn()}catch(e){console.error(e)}}))}
 const on=(W,fn)=>{S.listeners.add(fn);const prev=W.onClose;W.onClose=()=>{S.listeners.delete(fn);prev?.()}};
@@ -223,7 +227,7 @@ async function initStorage(){
     for(const x of S.items.values())if(!x.system&&!snap.docs.some(d=>d.id===x.id))persist(x);
     try{localStorage.removeItem(LSK)}catch(e){}deviceSeen();syncFlush()}
    syncUI();changed();
-  },()=>{clearTimeout(t);S.mode='local';$('#store').textContent='Saved in this browser'});
+  },()=>{clearTimeout(t);S.mode='local';$('#store').textContent='Saved in this browser';changed()});
  }catch(e){}
 }
 

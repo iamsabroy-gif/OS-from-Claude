@@ -52,7 +52,7 @@ claude <request>     ask Claude (or just type in plain words)`),
      ✦ ✦       Shell: csh (Claude shell)
                Apps: ${Object.keys(APPS).length}
                Files: ${visibleFiles().length}  Tasks: ${all('task').length}  Events: ${all('event').length}
-               Disk: ${fmtBytes(driveUsage().used)} / ${fmtBytes(DRIVE_CAP)}
+               Disk: ${fmtBytes(driveUsage().used)} / ${fmtBytes(driveCap())}
                Wallpaper: ${settings.wall}
                Uptime: ${Math.round(performance.now()/60000)} min`,'ai'),
   df:()=>{const u=driveUsage();p('Drive         Size      Used     Free   Use%');p('claude-drive  '+fmtBytes(u.cap).padEnd(10)+fmtBytes(u.used).padEnd(9)+fmtBytes(u.free).padEnd(9)+(u.used/u.cap*100).toFixed(3)+'%');KINDS.forEach(([k,l])=>p('  '+l.padEnd(12)+fmtBytes(u.by[k]).padStart(9)+'  '+u.n[k]+' items'))},
