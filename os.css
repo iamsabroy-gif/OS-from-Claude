@@ -539,3 +539,23 @@ html.lite .win,html.lite #dock,html.lite .panel{box-shadow:0 6px 24px rgba(0,0,0
 }
 @media(prefers-reduced-motion:reduce){#dock{transition:none}}
 @media(min-width:701px){html.dock-left:not(.dock-hide) #widgets{left:calc(var(--wa-l) + 8px)}html.dock-right:not(.dock-hide) #icons{right:calc(var(--wa-r) + 4px)}}
+
+/* keyboard focus on list rows */
+.flist tbody tr:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:8px}
+/* shortcuts sheet */
+#keys{position:fixed;inset:0;z-index:9700;display:none;place-items:center;padding:16px;background:rgba(0,0,0,.32);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#keys.on{display:grid}
+#keys .kbox{width:min(760px,100%);max-height:min(82vh,760px);overflow:auto;background:var(--solid,var(--win));color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:18px 20px}
+#keys .khd{display:flex;gap:10px;align-items:center;position:sticky;top:-18px;background:inherit;padding:4px 0 10px;margin-top:-4px}
+#keys h2{font-size:20px;margin:0;flex:1}
+#keys .kq{width:180px}
+#keys .klist{columns:2 300px;column-gap:28px}
+#keys section{break-inside:avoid;margin:0 0 14px}
+#keys h3{font-size:13px;color:var(--mut);margin:6px 0;font-weight:600}
+#keys dl{margin:0}
+#keys dl>div{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 12px;padding:5px 0;border-top:1px solid var(--line);align-items:baseline}
+#keys dt{display:flex;flex-wrap:wrap;gap:3px;align-items:center;white-space:nowrap}
+#keys dt span{color:var(--mut);font-size:12px}
+#keys kbd{display:inline-block;font:600 12.5px/1 'JetBrains Mono',ui-monospace,monospace;padding:4px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--win2)}
+#keys dd{margin:0;font-size:14px}
+#keys .ktip{font-size:13px;margin:6px 0 0}

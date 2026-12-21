@@ -48,7 +48,7 @@ function applyDockLayout(){
  const want=dist<6||(pk&&dist<({s:80,m:96,l:112}[settings.dockSize]||96));if(want!==pk){pk=want;$('#dock')?.classList.toggle('peek',pk)}},{passive:true});
  addEventListener('resize',()=>applyDockLayout())})();
 addEventListener('keydown',e=>{
- if(LOCK.on||settings.typeSearch===false||e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1||e.isComposing||!/\S/.test(e.key))return;
+ if(LOCK.on||settings.typeSearch===false||e.ctrlKey||e.metaKey||e.altKey||e.key==='?'||e.key.length!==1||e.isComposing||!/\S/.test(e.key))return;
  const a=document.activeElement;if(a&&a!==document.body&&!(a.closest&&a.closest('#wall,#icons,#dock,#widgets')))return;
  if($('#spot').classList.contains('on')||document.querySelector('#tour.on'))return;
  e.preventDefault();openSpot();const q=$('#spotq');q.value=e.key;q.dispatchEvent(new Event('input'));
@@ -79,12 +79,19 @@ $('#wall').oncontextmenu=$('#icons').oncontextmenu=e=>{e.preventDefault();showCt
 setTimeout(()=>{$('#spotg').oncontextmenu=e=>{const b=e.target.closest('[data-app]');if(!b)return;e.preventDefault();const id=b.dataset.app,inD=dockIds().includes(id);showCtx(e,[[inD?'Unpin from dock':'Pin to dock',()=>{const x=[...dockIds()];inD?x.splice(x.indexOf(id),1):x.push(id);settings.dock=x;saveSettings()}]])}});
 
 const spot=$('#spot'),sq=$('#spotq'),sl=$('#spotl'),sg=$('#spotg');let sel=0,items=[];
-function openSpot(){closeMenus();spot.classList.add('on');sq.value='';drawSpot();sq.focus()}
-function closeSpot(){spot.classList.remove('on')}
+let spotFrom=null;
+function openSpot(){closeMenus();if(!spot.classList.contains('on'))spotFrom=document.activeElement;spot.classList.add('on');sq.value='';sel=0;drawSpot();sq.focus()}
+function closeSpot(launched){if(!spot.classList.contains('on'))return;spot.classList.remove('on');const b=spotFrom;spotFrom=null;
+ // After launching, focus goes into the window that opened; otherwise back to where it was. Never take focus from something that grabbed it.
+ requestAnimationFrame(()=>{const a=document.activeElement;if(a&&a!==document.body&&!spot.contains(a))return;
+  const W=launched&&WM.top,body=W&&W.el.querySelector('.body');
+  if(body){const f=body.querySelector('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');if(f)return f.focus();body.tabIndex=-1;return body.focus()}
+  if(b?.isConnected&&b!==document.body)b.focus()})}
 function drawSpot(){
  const q=sq.value.trim().toLowerCase();
  sg.style.display=q?'none':'grid';
  const launch=[...Object.values(APPS).filter(a=>a.id!=='mini'),...all('miniapp').map(miniApp)];
+ sq.setAttribute('aria-expanded',String(!!q));if(!q)sq.removeAttribute('aria-activedescendant');
  if(!q){sg.innerHTML=launch.map(a=>`<button data-app="${esc(a.id)}">${tile(a)}<span>${esc(a.name)}</span></button>`).join('');sl.innerHTML='';items=[];return}
  const snip=t=>{t=String(t||'').replace(/\s+/g,' ');const i=t.toLowerCase().indexOf(q);return i<0?'':(i>30?'…':'')+t.slice(Math.max(0,i-30),i+70)};
  items=[...launch.filter(a=>a.name.toLowerCase().includes(q)).map(a=>({label:a.name,kind:'App',ico:tile(a),go:()=>openApp(a.id)})),
@@ -99,16 +106,18 @@ function drawSpot(){
  items.push({label:'Ask Claude: '+sq.value.trim(),kind:'Enter',ico:tile(APPS.claude),go:()=>{const v=sq.value.trim();const w=openApp('claude');w.send?.(v)}});
  if(sel>=items.length)sel=0;
  if(!items.slice(0,-1).some(i=>i.label.toLowerCase().startsWith(q))&&sel===0)sel=items.length-1;
- sl.innerHTML=items.map((it,i)=>`<li><button data-i="${i}" class="${i===sel?'sel':''}">${it.ico}<span style="min-width:0">${esc(it.label)}${it.sub?`<span class="sub">${esc(it.sub)}</span>`:''}</span><small>${it.kind}</small></button></li>`).join('');
+ sl.innerHTML=items.map((it,i)=>`<li role="presentation"><button data-i="${i}" id="spot-opt-${i}" role="option" tabindex="-1" aria-selected="${i===sel}" class="${i===sel?'sel':''}">${it.ico}<span style="min-width:0">${esc(it.label)}${it.sub?`<span class="sub">${esc(it.sub)}</span>`:''}</span><small>${it.kind}</small></button></li>`).join('');
+ sq.setAttribute('aria-activedescendant','spot-opt-'+sel);$('#spot-opt-'+sel)?.scrollIntoView({block:'nearest'});
 }
 sq.oninput=()=>{sel=0;drawSpot()};
 sq.onkeydown=e=>{
+ if(!sq.value.trim()){if(e.key==='ArrowDown'){e.preventDefault();$('#spotg [data-app]')?.focus()}return}
  if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);drawSpot();e.preventDefault()}
  if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);drawSpot();e.preventDefault()}
- if(e.key==='Enter'&&items[sel]){const it=items[sel];closeSpot();it.go()}
+ if(e.key==='Enter'&&items[sel]){const it=items[sel];closeSpot(true);it.go()}
 };
-sl.onclick=e=>{const b=e.target.closest('button');if(b){const it=items[b.dataset.i];closeSpot();it.go()}};
-sg.onclick=e=>{const b=e.target.closest('[data-app]');if(b){closeSpot();openApp(b.dataset.app)}};
+sl.onclick=e=>{const b=e.target.closest('button');if(b){const it=items[b.dataset.i];closeSpot(true);it.go()}};
+sg.onclick=e=>{const b=e.target.closest('[data-app]');if(b){closeSpot(true);openApp(b.dataset.app)}};
 spot.onclick=e=>{if(e.target===spot)closeSpot()};
 $('#diskb').onclick=()=>openApp('set',{page:'storage'});$('#store').onclick=()=>openApp('set',{page:'sync'});$('#store').setAttribute('role','button');$('#store').tabIndex=0;$('#setb').onclick=()=>openApp('set');
 $('#logo').onclick=openSpot;$('#search').onclick=openSpot;$('#clock').onclick=()=>openApp('cal');

@@ -54,9 +54,9 @@
 <div id="lock" aria-label="Lock screen" role="dialog"><div class="lk"><div class="lt"></div><div class="ld" style="font-size:20px;font-weight:600"></div><div class="av"></div><b class="ln" style="font-size:20px"></b><form class="lf"><input type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" aria-label="PIN" maxlength="8"></form><button class="lu" type="button">Unlock</button><small class="lm" style="opacity:.85;min-height:18px"></small></div></div>
 <div id="spot" role="dialog" aria-label="Launcher">
  <div class="box">
-  <input id="spotq" placeholder="Search apps, files, notes, tasks and chats, or ask Claude" autocomplete="off" aria-label="Search">
-  <div id="spotg"></div>
-  <ul id="spotl"></ul>
+  <input id="spotq" role="combobox" aria-controls="spotl" aria-expanded="false" aria-autocomplete="list" placeholder="Search apps, files, notes, tasks and chats, or ask Claude" autocomplete="off" aria-label="Search">
+  <div id="spotg" role="group" aria-label="Apps"></div>
+  <ul id="spotl" role="listbox" aria-label="Results"></ul>
  </div>
 </div>
 
@@ -84,6 +84,7 @@
 <script src="apps/settings.js"></script>
 <script src="js/window-switcher.js"></script>
 <script src="js/desktop.js"></script>
+<script src="js/keyboard.js"></script>
 <script src="js/languages.js"></script>
 <script src="js/accessibility.js"></script>
 <script src="apps/automations.js"></script>

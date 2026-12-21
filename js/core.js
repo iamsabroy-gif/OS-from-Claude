@@ -75,6 +75,46 @@ function applySettings(){
  changed();
 }
 
+// Every keyboard shortcut, in one place: the shortcuts sheet (? key) and Shortcuts.txt are both made from this.
+const SHORTCUTS=[
+ ['Anywhere',[
+  ['?','Show this list of shortcuts (Ctrl + / also works)'],
+  ['Ctrl/Cmd + K','Open the launcher, or just start typing on the desktop'],
+  ['Ctrl + Alt + Space','Open Claude'],
+  ['Ctrl + Alt + V','Talk to Claude'],
+  ['Ctrl + Alt + L','Lock the screen'],
+  ['F6','Move between the front window, the dock and the top bar (add Shift to go back)'],
+  ['F1','Help for the app you are in'],
+  ['Shift + F10','Open the menu for what is focused (or the Menu key)'],
+  ['Esc','Close the launcher, a menu or a panel']]],
+ ['Windows',[
+  ['Alt + `','Switch windows (add Shift to go back)'],
+  ['Ctrl + Alt + N','Next window (add Shift for previous)'],
+  ['Ctrl + Alt + Left/Right','Snap the window to half the screen'],
+  ['Ctrl + Alt + U, I, J, K','Snap the window to a quarter of the screen'],
+  ['Ctrl + Alt + Up','Maximize the window'],
+  ['Ctrl + Alt + Down','Restore, then minimize'],
+  ['Ctrl + Alt + T','Tile all windows'],
+  ['Ctrl + Alt + W','Close the window'],
+  ['Ctrl + Alt + M','Minimize the window'],
+  ['Ctrl + Alt + 1 to 9','Open the app at that place in the dock']]],
+ ['Desktops',[
+  ['Ctrl + Alt + D','New desktop'],
+  ['Ctrl + Alt + [ or ]','Previous or next desktop (add Shift to take the window)']]],
+ ['Lists, menus and the dock',[
+  ['Arrow keys','Move through the launcher, dock, menus and Files'],
+  ['Home / End','Jump to the first or last item'],
+  ['Enter','Open the selected item'],
+  ['Delete','Move the selected file to the Trash (in Files)']]],
+ ['Editing',[
+  ['Ctrl/Cmd + Z','Undo in Paint, Sheets, Files, Docs and text boxes'],
+  ['Ctrl/Cmd + Shift + Z','Redo (Ctrl + Y also works)'],
+  ['Enter','Send to Claude (Shift + Enter for a new line)'],
+  ['Ctrl/Cmd + Enter','Run code in Code'],
+  ['Up / Down','Command history in Terminal']]]];
+const SHORTCUT_TIPS=['On a Mac, Alt is the Option key.','Drag a title bar to an edge to snap. Double-click it to maximize.','Right-click the desktop or a dock icon for a menu.'];
+function shortcutsText(){const w=Math.max(...SHORTCUTS.flatMap(([,l])=>l.map(([k])=>k.length)))+2;
+ return 'Keyboard shortcuts\n'+SHORTCUTS.map(([g,l])=>'\n'+g+'\n'+l.map(([k,d])=>k.padEnd(w)+d).join('\n')).join('\n')+'\n\n'+SHORTCUT_TIPS.join('\n')}
 const SYSFILES=[
  {id:'sys-welcome',type:'file',name:'Welcome.txt',system:true,updated:0,content:`Welcome to Claude OS.
 
@@ -90,31 +130,7 @@ Things to try:
 - Put on rain or waves in Sounds while you work.
 
 Your files, tasks and events are saved privately to your account.`},
- {id:'sys-shortcuts',type:'file',name:'Shortcuts.txt',system:true,updated:0,content:`Keyboard shortcuts
-
-Ctrl/Cmd + K             Launcher
-Ctrl + Alt + Space       Open Claude
-Ctrl + Alt + Left/Right  Snap the window to half the screen
-Ctrl + Alt + Up          Maximize the window
-Ctrl + Alt + Down        Restore, then minimize
-Ctrl + Alt + N           Next window (add Shift for previous)
-Ctrl + Alt + W           Close the window
-Ctrl + Alt + M           Minimize the window
-Ctrl + Alt + 1 to 9      Open the app at that place in the dock
-Ctrl + Alt + V           Talk to Claude
-Ctrl + Alt + L           Lock the screen
-Ctrl + Alt + D           New desktop
-Ctrl + Alt + [ or ]      Previous or next desktop (add Shift to take the window)
-Esc                      Close the launcher or a menu
-Enter                    Send to Claude (Shift+Enter for a new line)
-Up / Down                Command history in Terminal
-Ctrl/Cmd + Enter         Run code in Code
-Ctrl/Cmd + Z             Undo in Paint, Sheets, Files, Docs and text boxes
-Ctrl/Cmd + Shift + Z     Redo (Ctrl + Y also works)
-
-On a Mac, Alt is the Option key.
-Drag a title bar to an edge to snap. Double-click it to maximize.
-Right-click the desktop or a dock icon for a menu.`}
+ {id:'sys-shortcuts',type:'file',name:'Shortcuts.txt',system:true,updated:0,content:shortcutsText()}
 ];
 const S={items:new Map(),db:null,col:null,mode:'local',timers:{},listeners:new Set()};
 SYSFILES.forEach(f=>S.items.set(f.id,{...f}));
