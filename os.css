@@ -53,10 +53,11 @@ h1,h2,h3,h4{line-height:1.1}
 .wg li small{color:var(--mut);margin-left:auto;white-space:nowrap}
 .wg form{display:flex;gap:6px}
 .wg input{flex:1;border:1px solid var(--line);background:var(--solid);border-radius:10px;padding:8px 10px;font-size:15px}
-#icons{position:fixed;top:52px;right:14px;display:grid;gap:4px;z-index:1;justify-items:center}
+#icons{position:fixed;top:48px;right:10px;bottom:calc(var(--wa-b,82px) + 6px);width:min(60vw,980px);z-index:1;pointer-events:none}
+#icons .dicon{position:absolute;pointer-events:auto;touch-action:none}#icons .dicon.dragging{z-index:5;opacity:.85;transition:none}#icons .dicon.drop,section.win tr.drop{background:rgba(255,255,255,.3);outline:2px solid var(--acc)}
 .dicon{width:86px;display:grid;justify-items:center;gap:4px;background:none;border:0;padding:8px 4px;border-radius:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);font-size:13px;text-align:center;line-height:1.2}
 .dicon:hover,.dicon:focus-visible{background:rgba(255,255,255,.18)}
-.dicon .ico{width:46px;height:46px}
+.dicon .ico{width:46px;height:46px}.dicon .ico svg{width:26px;height:26px}
 .dicon>span:last-child{padding:2px 7px;border-radius:7px;background:rgba(20,12,8,.48);text-shadow:none;max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
 @media (prefers-contrast:more){.dicon>span:last-child{background:#000}}
 .ico{display:grid;place-items:center;border-radius:12px;color:#fff;background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 2px 6px rgba(0,0,0,.18)}
@@ -577,3 +578,30 @@ html.lite .win,html.lite #dock,html.lite .panel{box-shadow:0 6px 24px rgba(0,0,0
 html:not(.dimon) #dimov{display:none}
 html.bigcur,html.bigcur *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M3 2l0 24 6.5-6.2 4.2 9.6 4-1.8-4.2-9.4 9-.4z' fill='%23000' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2,auto}
 html.bigcur input,html.bigcur textarea,html.bigcur [contenteditable]{cursor:text}
+
+/* Files: selection, rename, type label. Preview: PDF pages and media */
+.flist tbody tr.sel td{background:color-mix(in srgb,var(--acc) 15%,transparent)}
+.flist .ftype{display:block;margin:2px 0 0 34px;font-size:12px}
+.flist input.rn{padding:4px 8px;font-size:14px}
+.pvb{flex:1;overflow:auto;background:var(--win2);display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px}
+.pvpage{background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.18);flex:none}.pvpage canvas{display:block}
+.pvmedia{max-width:100%;max-height:100%;margin:auto;border-radius:8px}audio.pvmedia{width:min(520px,100%)}
+.pvtb .pvn{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvtb{flex-wrap:wrap}
+
+/* Sheets: format bar, column widths, frozen row, charts */
+.shft{gap:6px;flex-wrap:wrap}.shft .btn[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 22%,var(--win2));border-color:var(--acc)}
+.shbody{flex:1;display:flex;min-height:0}.shbody .shw{min-width:0}
+.shg thead th{position:sticky}.shrz{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:col-resize;z-index:2}.shrz:hover{background:var(--acc)}
+.shg.frz tbody tr:first-child td,.shg.frz tbody tr:first-child th{position:sticky;top:var(--hh,23px);z-index:2;background:var(--win);box-shadow:0 1px 0 var(--line)}
+.shg.frz tbody tr:first-child th{z-index:3}
+.shcharts{width:352px;flex:none;overflow:auto;border-left:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--win2)}
+.chcard{margin:0;background:var(--win);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.chcard figcaption{display:flex;gap:6px;align-items:center;margin-bottom:4px}.chcard .cht{flex:1;min-width:0;font-weight:600;padding:4px 8px}
+.chcard svg{display:block;width:100%;height:auto;overflow:visible}
+.chsvg{--chs:var(--win);--ch1:light-dark(#257de0,#338ced);--ch2:light-dark(#f47230,#e76624);--ch3:light-dark(#00b894,#00a888);--ch4:light-dark(#f2a600,#d28e05);--ch5:light-dark(#ee7fac,#e24d8b);--ch6:light-dark(#008a17,#0aac23);--ch7:light-dark(#6a4ce2,#9887ef);--ch8:light-dark(#ec4647,#eb6263)}
+.chsvg .chg{stroke:var(--line);stroke-width:1}.chsvg .chz{stroke:var(--mut);stroke-width:1}.chsvg text{font:11px system-ui,sans-serif}.chsvg .chm{fill:var(--mut)}.chsvg .chl{fill:var(--ink);font-size:12px}
+.chsvg path.chmark{stroke:var(--chs);stroke-width:2;paint-order:stroke}.chsvg .chmark:hover{opacity:.85}
+.chtip{position:absolute;z-index:20;pointer-events:none;background:var(--ink);color:var(--win);font-size:12px;padding:5px 8px;border-radius:8px;max-width:260px;white-space:normal}
+.sheets{position:relative}
+@media (max-width:700px){.shcharts{display:none}}

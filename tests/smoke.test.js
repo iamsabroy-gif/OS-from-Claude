@@ -19,8 +19,8 @@ async function boot(){
   await page.goto(URL);
   await page.waitForFunction(()=>typeof openApp==='function'&&!document.querySelector('#boot:not(.gone)')?.offsetParent,null,{timeout:15000}).catch(()=>{});
   await page.waitForTimeout(800);
-  const skip=page.getByRole('button',{name:'Skip'});
-  if(await skip.count())await skip.first().click();
+  // The welcome tour opens a moment after boot on a fresh profile; close it so it cannot cover a test later.
+  await page.locator('#tour.on').waitFor({timeout:5000}).then(()=>page.getByRole('button',{name:'Skip'}).first().click()).catch(()=>{});
   return {page,errors};
 }
 const ctrl=process.platform==='darwin'?'Meta':'Control';
@@ -377,7 +377,7 @@ test('Settings: Display, Mouse and Date and time pages work',async()=>{
 test('right-click menus: desktop file, Files row and empty space, window body',async()=>{
   const {page,errors}=await boot();
   const items=async()=>(await page.locator('#ctx.on button').allTextContents());
-  await page.locator('#icons .dicon').first().click({button:'right'});
+  await page.locator('#icons .dicon[data-kind=file]').last().click({button:'right'});
   assert.ok((await items()).includes('Show in Files'),'desktop file menu');
   await page.keyboard.press('Escape');
   await page.evaluate(()=>openApp('files'));
@@ -398,6 +398,113 @@ test('right-click menus: desktop file, Files row and empty space, window body',a
   assert.ok((await items()).includes('Close'),'window body falls back to the window menu');
   await page.locator('#ctx.on button',{hasText:'Close'}).click();
   assert.equal(await page.evaluate(()=>[...__os.WM.wins.values()].some(w=>w.app.id==='calc')),false);
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+// ---------- Files: rename, several at once, other kinds of file ----------
+const fileByName=(page,n)=>page.evaluate(n=>{const f=[...__os.S.items.values()].find(i=>i.type==='file'&&i.name===n&&!i.trashed);return f?{...f,data:undefined}:null},n);
+
+test('Files: F2 renames in place, Ctrl/Shift-click select several, Delete trashes them together',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const n of ['a.txt','b.txt','c.txt'])put({id:'t-'+n,type:'file',name:n,content:n,folder:''});openApp('files')});
+  const w=page.locator('.win.top'),row=n=>w.locator('tbody tr',{hasText:n});
+  await row('a.txt').click();
+  await page.keyboard.press('F2');
+  await page.keyboard.type('alpha');await page.keyboard.press('Enter');
+  assert.ok(await fileByName(page,'alpha.txt'),'renamed, extension kept');
+  await page.keyboard.press(ctrl+'+z');
+  assert.ok(await fileByName(page,'a.txt'),'rename can be undone');
+  await row('a.txt').click();
+  await row('c.txt').click({modifiers:['Shift']});
+  assert.equal(await w.locator('tbody tr.sel').count(),3);
+  await row('b.txt').click({modifiers:[ctrl]});
+  assert.equal(await w.locator('tbody tr.sel').count(),2,'Ctrl-click takes one out');
+  await page.keyboard.press('Delete');
+  assert.equal(await fileByName(page,'a.txt'),null);assert.equal(await fileByName(page,'c.txt'),null);
+  assert.ok(await fileByName(page,'b.txt'));
+  await page.keyboard.press(ctrl+'+z');
+  assert.ok(await fileByName(page,'a.txt')&&await fileByName(page,'c.txt'),'one undo brings both back');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('Files: a PDF is kept and opens in Preview; an .xlsx goes to Sheets',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>openApp('files'));
+  const w=page.locator('.win.top');
+  await w.locator('.fi').setInputFiles([path.resolve(__dirname,'fixtures','two-pages.pdf'),path.resolve(__dirname,'fixtures','budget.xlsx')]);
+  await page.waitForFunction(()=>[...__os.S.items.values()].some(i=>i.name==='two-pages.pdf'),null,{timeout:5000});
+  await page.waitForFunction(()=>[...__os.S.items.values()].some(i=>i.type==='sheet'&&/budget/.test(i.title)),null,{timeout:5000});
+  const f=await fileByName(page,'two-pages.pdf');
+  assert.equal(f.bin,true);assert.equal(f.mime,'application/pdf');
+  assert.match(await w.locator('tbody tr',{hasText:'two-pages.pdf'}).textContent(),/PDF/);
+  assert.ok(await page.evaluate(()=>[...__os.S.items.values()].some(i=>i.type==='sheet'&&/budget/.test(i.title))),'workbook went to Sheets');
+  await w.locator('tbody tr',{hasText:'two-pages.pdf'}).dblclick();
+  const pv=page.locator('.win.top');
+  assert.match(await pv.locator('header h2').textContent(),/two-pages\.pdf/);
+  // The PDF viewer comes from a CDN; without a network the window says so instead.
+  await page.waitForFunction(()=>document.querySelector('.win.top .pvpage canvas')||/could not load/.test(document.querySelector('.win.top .pvb')?.textContent||''),null,{timeout:20000});
+  if(await pv.locator('.pvpage canvas').count()){assert.equal(await pv.locator('.pvpg').textContent(),'1 of 2')}
+  assert.deepEqual(errors.filter(e=>!/jsdelivr/.test(e)),[]);
+  await page.close();
+});
+
+test('Sheets: number formats, bold, column width and charts, all undoable',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{const h=newSheet('Sales',[['Month','North','South'],['Jan','1200','900'],['Feb','1500','1100'],['Mar','900','1300']]);openApp('sheets',{sheetId:h.id})});
+  const w=page.locator('.win.top'),c=k=>w.locator(`input[data-c="${k}"]`);
+  await c('B2').click();await c('C4').click({modifiers:['Shift']});
+  await w.locator('.shnf').selectOption('cur:USD');
+  assert.equal(await c('B3').inputValue(),'$1,500.00');
+  assert.equal(await w.locator('td.rg').count(),6,'the range stays selected after formatting');
+  await c('A1').click();await page.keyboard.press(ctrl+'+b');
+  assert.equal(await c('A1').evaluate(i=>getComputedStyle(i).fontWeight),'700');
+  await c('A1').click();await c('C4').click({modifiers:['Shift']});
+  await w.locator('.shch').click();await page.locator('#ctx button',{hasText:'Bar chart'}).click();
+  assert.equal(await w.locator('.chcard').count(),1);
+  assert.equal(await w.locator('.chcard path.chmark').count(),6,'two series of three bars');
+  assert.match(await w.locator('.chcard').textContent(),/North.*South/);
+  await w.locator('.chty').selectOption('line');
+  assert.equal(await w.locator('.chcard circle').count(),6);
+  const th=w.locator('.shrz[data-col="A"]'),bb=await th.boundingBox();
+  await page.mouse.move(bb.x+4,bb.y+5);await page.mouse.down();await page.mouse.move(bb.x+64,bb.y+5,{steps:3});await page.mouse.up();
+  assert.ok((await c('A2').boundingBox()).width>150,'column A is wider');
+  await c('E1').click();
+  for(let i=0;i<4;i++)await page.keyboard.press(ctrl+'+z');
+  assert.equal(await w.locator('.chcard').count(),0,'undo removes the chart');
+  assert.equal(await c('A1').evaluate(i=>getComputedStyle(i).fontWeight),'400');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('desktop: icons move and stay, drop into a folder or the Trash, app shortcuts, files dragged out of Files',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{put({id:'fold1',type:'folder',name:'Projects'});put({id:'f1',type:'file',name:'Plan.txt',content:'x',folder:''});put({id:'f2',type:'file',name:'Old.txt',content:'y',folder:''})});
+  const icon=k=>page.locator(`#icons .dicon[data-key="${k}"]`);
+  const drag=async(from,to)=>{const a=await from.boundingBox();await page.mouse.move(a.x+40,a.y+30);await page.mouse.down();
+    if(to.x!=null)await page.mouse.move(to.x,to.y,{steps:6});else{const b=await to.boundingBox();await page.mouse.move(b.x+40,b.y+30,{steps:6})}await page.mouse.up()};
+  const a=await icon('file:f1').boundingBox();
+  await drag(icon('file:f1'),{x:a.x-260,y:a.y+30});
+  const pos=await page.evaluate(()=>settings.deskPos['file:f1']);
+  assert.ok(Array.isArray(pos)&&pos[0]>=2,'the new spot is saved: '+pos);
+  await page.evaluate(()=>renderIcons());
+  assert.ok(Math.abs((await icon('file:f1').boundingBox()).x-(a.x-260))<60,'and kept after a redraw');
+  await drag(icon('file:f1'),icon('folder:fold1'));
+  assert.equal(await page.evaluate(()=>__os.S.items.get('f1').folder),'fold1');
+  await drag(icon('file:f2'),icon('trash'));
+  assert.ok(await page.evaluate(()=>!!__os.S.items.get('f2').trashed));
+  assert.match(await icon('trash').textContent(),/Trash \(1\)/);
+  // Add an app to the desktop from the launcher.
+  await page.keyboard.press(ctrl+'+k');
+  await page.locator('#spotg [data-app="calc"]').click({button:'right'});
+  await page.locator('#ctx button',{hasText:'Add to desktop'}).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await icon('app:calc').count(),1);
+  // Drag a file row from Files onto the desktop.
+  await page.evaluate(()=>openApp('files',{folder:'fold1'}));
+  await page.locator('.win.top tbody tr[data-id="f1"]').dragTo(page.locator('#wall'),{targetPosition:{x:700,y:700}});
+  assert.equal(await page.evaluate(()=>__os.S.items.get('f1').folder),'','back on the desktop');
   assert.deepEqual(errors,[]);
   await page.close();
 });

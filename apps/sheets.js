@@ -60,20 +60,29 @@ APPS.sheets={id:'sheets',name:'Sheets',icon:'sheets',bg:'#1f9d6e',w:940,h:620,re
  let cur=args.sheetId||null,sel='A1',t=null,busy=false,armed=false,pend={};
  let selA='A1',selB='A1',drag=false,clip=null,lit=[]; // selA: active cell (where typing goes); selB: other corner of the selected range
  W.body.innerHTML=`<div class="sheets"><div class="tb"><select class="btn shp" aria-label="Sheet"></select><button class="btn shn">New sheet</button><input class="inp sht" aria-label="Sheet name" style="width:180px"><button class="btn shu" title="Undo (Ctrl+Z)" disabled>Undo</button><button class="btn shr" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button><span style="flex:1"></span><label class="btn" style="cursor:pointer" title="Open an Excel (.xlsx) or CSV file">Open file<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="shi" hidden></label><button class="btn histb">History</button><button class="btn she" aria-haspopup="menu">Download</button><button class="btn shd">Delete</button></div>
+  <div class="tb shft" role="toolbar" aria-label="Format"><select class="btn shnf" aria-label="Number format" title="Number format">${SH_NFMT.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><button class="btn shbb" aria-pressed="false" title="Bold (Ctrl+B)"><b>B</b></button><button class="btn shii" aria-pressed="false" title="Italic (Ctrl+I)"><i>I</i></button><select class="btn shal" aria-label="Align" title="Align"><option value="">Align: auto</option><option value="l">Left</option><option value="c">Centre</option><option value="r">Right</option></select><select class="btn shbg" aria-label="Fill colour" title="Fill colour"><option value="">No fill</option><option value="y">Yellow</option><option value="g">Green</option><option value="b">Blue</option><option value="r">Red</option><option value="n">Grey</option></select><button class="btn shcl" title="Clear formatting">Clear format</button><span style="flex:1"></span><button class="btn shfz" aria-pressed="false" title="Keep row 1 in view while scrolling">Freeze top row</button><button class="btn pri shch" aria-haspopup="menu" title="Chart the selected cells">Chart</button></div>
   <div class="tb"><b class="shc" style="min-width:42px;text-align:center">A1</b><input class="inp shf" aria-label="Cell contents" placeholder="Type a value or a formula like =SUM(B2:B9). Drag or Shift+click to select a range." style="flex:1;font-family:ui-monospace,monospace"></div>
   <form class="tb sha"><input class="inp" style="flex:1" aria-label="Ask Claude about this sheet" placeholder="✦ Ask Claude: “total column B in B12”, “add a 10% tax column”, “make a monthly budget”"><button class="btn pri">Ask</button></form><div class="mut shs" aria-live="polite" style="padding:0 12px;font-size:13px;min-height:18px"></div>
-  <div class="shw"><table class="shg" role="grid" aria-label="Spreadsheet"><thead><tr><th></th>${Array.from({length:SH_COLS},(_,i)=>`<th scope="col">${colName(i)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:SH_ROWS},(_,r)=>`<tr><th scope="row">${r+1}</th>${Array.from({length:SH_COLS},(_,c)=>`<td><input data-c="${colName(c)}${r+1}" aria-label="${colName(c)}${r+1}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  <div class="shbody"><div class="shw"><style class="shcw"></style><table class="shg" role="grid" aria-label="Spreadsheet"><thead><tr><th></th>${Array.from({length:SH_COLS},(_,i)=>`<th scope="col">${colName(i)}<span class="shrz" data-col="${colName(i)}" title="Drag to change the width. Double-click to reset." aria-hidden="true"></span></th>`).join('')}</tr></thead><tbody>${Array.from({length:SH_ROWS},(_,r)=>`<tr><th scope="row">${r+1}</th>${Array.from({length:SH_COLS},(_,c)=>`<td><input data-c="${colName(c)}${r+1}" aria-label="${colName(c)}${r+1}"></td>`).join('')}</tr>`).join('')}</tbody></table></div><aside class="shcharts" aria-label="Charts" hidden></aside></div><div class="chtip" role="tooltip" hidden></div></div>`;
  const B=W.body,fx=$('.shf',B),st=$('.shs',B),grid=$('.shg',B);
  const sh=()=>S.items.get(cur);
  const H=new Map(),hist=()=>{if(!H.has(cur))H.set(cur,undoStack(100));return H.get(cur)};
  const ubtn=()=>{$('.shu',B).disabled=!hist().canUndo;$('.shr',B).disabled=!hist().canRedo};
- const setCells=(s,cells)=>{hist().push(s.cells||{});put({...s,cells});ubtn()};
+ const snap=s=>({cells:s.cells||{},fmt:s.fmt||{},colW:s.colW||{},charts:s.charts||[],freeze:s.freeze||0});
+ const setCells=(s,cells,fmt)=>{hist().push(snap(s));put({...s,cells,...(fmt?{fmt}:{})});ubtn()};
+ const setMeta=(patch,msg)=>{const s=sh();if(!s)return;hist().push(snap(s));put({...s,...patch});ubtn();paint();if(msg)st.textContent=msg};
  const commit=(ref,v)=>{const s=sh();if(!s)return;const cells={...(s.cells||{})};v=String(v??'').slice(0,2000);if(v==='')delete cells[ref];else cells[ref]=v;if((s.cells||{})[ref]===cells[ref])return;setCells(s,cells);};
- const step=redo=>{const s=sh();if(!s)return false;const x=redo?hist().redo(s.cells||{}):hist().undo(s.cells||{});if(x){put({...s,cells:x});paint();const a=document.activeElement;if(a?.dataset?.c)a.value=x[a.dataset.c]??'';fx.value=x[sel]??'';st.textContent=redo?'Redone.':'Undone.'}ubtn();return !!x};
+ const step=redo=>{const s=sh();if(!s)return false;const x=redo?hist().redo(snap(s)):hist().undo(snap(s));if(x){put({...s,...x});paint();const a=document.activeElement;if(a?.dataset?.c)a.value=x.cells[a.dataset.c]??'';fx.value=x.cells[sel]??'';st.textContent=redo?'Redone.':'Undone.'}ubtn();return !!x};
  const key=redo=>a=>{if(a?.dataset?.c&&B.contains(a)){if(a.value!==(sh()?.cells?.[a.dataset.c]??''))return false}else if(isTextField(a))return false;step(redo);return true};
  W.undo=key(false);W.redo=key(true);
- const paint=()=>{const s=sh();if(!s)return;const ev=sheetEval(s.cells||{});$$('input[data-c]',grid).forEach(i=>{const k=i.dataset.c;if(document.activeElement===i)return;const v=ev.val(k);i.value=shFmt(v);i.classList.toggle('num',typeof v==='number');i.classList.toggle('err',typeof v==='string'&&/^#[A-Z\/0!?]+$/.test(v));i.title=String(s.cells?.[k]||'').startsWith('=')?s.cells[k]:''});
-  if(document.activeElement!==fx)fx.value=s.cells?.[sel]??''};
+ const BGS={y:'#fff2b3',g:'#d3f2dd',b:'#d6e6fb',r:'#fbd9d6',n:'#e7e4de'};
+ const paint=()=>{const s=sh();if(!s)return;const ev=sheetEval(s.cells||{}),F=s.fmt||{};$$('input[data-c]',grid).forEach(i=>{const k=i.dataset.c,f=F[k];
+   i.style.fontWeight=f?.b?'700':'';i.style.fontStyle=f?.i?'italic':'';i.style.textAlign=f?.al?{l:'left',c:'center',r:'right'}[f.al]:'';i.parentNode.style.background=f?.bg&&BGS[f.bg]?`light-dark(${BGS[f.bg]},color-mix(in srgb,${BGS[f.bg]} 22%,transparent))`:'';
+   if(document.activeElement===i)return;const v=ev.val(k);i.value=f?.n==='text'?String(s.cells?.[k]??''):shNum(v,f?.n)??shFmt(v);i.classList.toggle('num',typeof v==='number'&&f?.n!=='text');i.classList.toggle('err',typeof v==='string'&&/^#[A-Z\/0!?]+$/.test(v));i.title=String(s.cells?.[k]||'').startsWith('=')?s.cells[k]:''});
+  if(document.activeElement!==fx)fx.value=s.cells?.[sel]??'';
+  $('.shcw',B).textContent=Object.entries(s.colW||{}).map(([c,w])=>{const i=c.charCodeAt(0)-63;return `.shg td:nth-child(${i}) input{width:${Math.max(40,Math.min(600,+w||104))}px}`}).join('\n');
+  grid.classList.toggle('frz',!!s.freeze);grid.style.setProperty('--hh',grid.tHead.offsetHeight+'px');$('.shfz',B).setAttribute('aria-pressed',!!s.freeze);
+  fmtUI();drawCharts()};
  // ---------- ranges: select, copy, paste, fill, clear, sort ----------
  const cellIn=ref=>$(`input[data-c="${ref}"]`,grid);
  const rect=()=>{const [c1,r1]=refRC(selA),[c2,r2]=refRC(selB);return {c1:Math.min(c1,c2),c2:Math.max(c1,c2),r1:Math.min(r1,r2),r2:Math.max(r1,r2)}};
@@ -85,16 +94,16 @@ APPS.sheets={id:'sheets',name:'Sheets',icon:'sheets',bg:'#1f9d6e',w:940,h:620,re
   st.textContent=n?`Sum ${shFmt(sum)} · Average ${shFmt(+(sum/n).toPrecision(10))} · Count ${cnt}`:`Count ${cnt}`};
  const hl=()=>{lit.forEach(td=>td.classList.remove('rg'));lit=[];if(multi())eachRef(rect(),k=>{const td=cellIn(k)?.parentNode;if(td){td.classList.add('rg');lit.push(td)}});$('.shc',B).textContent=rangeName(rect());stats()};
  const clamp=(c,r)=>colName(Math.max(0,Math.min(SH_COLS-1,c)))+Math.max(1,Math.min(SH_ROWS,r));
- const applyCells=(fn,msg)=>{const s=sh();if(!s)return;const cells={...(s.cells||{})};fn(cells);setCells(s,cells);paint();const a=document.activeElement;if(a?.dataset?.c&&B.contains(a))a.value=cells[a.dataset.c]??'';fx.value=cells[sel]??'';if(msg)st.textContent=msg};
+ const applyCells=(fn,msg,ff)=>{const s=sh();if(!s)return;const cells={...(s.cells||{})};fn(cells);let fm=null;if(ff){fm={...(s.fmt||{})};ff(fm)}setCells(s,cells,fm);paint();const a=document.activeElement;if(a?.dataset?.c&&B.contains(a))a.value=cells[a.dataset.c]??'';fx.value=cells[sel]??'';if(msg)st.textContent=msg};
  const clearRange=()=>{const R=rect();applyCells(c=>eachRef(R,k=>{delete c[k]}),multi()?'Cleared '+rangeName(R)+'.':'')};
  const copyText=()=>{const s=sh(),ev=sheetEval(s?.cells||{}),R=rect(),vals=[],raws=[];
   for(let r=R.r1;r<=R.r2;r++){const v=[],w=[];for(let c=R.c1;c<=R.c2;c++){const k=colName(c)+r;v.push(shFmt(ev.val(k)));w.push(s?.cells?.[k]??'')}vals.push(v);raws.push(w)}
-  const text=toTSV(vals);clip={text,raws,c:R.c1,r:R.r1};return text};
+  const text=toTSV(vals),F=s?.fmt||{},fm=[];for(let r=R.r1;r<=R.r2;r++){const w=[];for(let c=R.c1;c<=R.c2;c++)w.push(F[colName(c)+r]||null);fm.push(w)}clip={text,raws,fm,c:R.c1,r:R.r1};return text};
  const pasteText=t=>{t=t.replace(/\r\n?/g,'\n').replace(/\n$/,'');const R=rect();
   // Copied from this sheet: paste the formulas, moved to the new place. From elsewhere (Excel, a web page): paste the text.
   let rows=clip&&clip.text===t?clip.raws.map((row,i)=>row.map((v,j)=>shiftRefs(v,R.c1-clip.c+0,R.r1-clip.r+0))):parseCSV(t,'\t');
   if(rows.length===1&&rows[0].length===1&&multi())rows=Array.from({length:R.r2-R.r1+1},(_,i)=>Array.from({length:R.c2-R.c1+1},(_,j)=>shiftRefs(rows[0][0],j,i)));
-  let cut=0;applyCells(c=>rows.forEach((row,i)=>row.forEach((v,j)=>{const cc=R.c1+j,rr=R.r1+i;if(cc>=SH_COLS||rr>SH_ROWS){cut++;return}const k=colName(cc)+rr;v=String(v??'').slice(0,2000);if(v==='')delete c[k];else c[k]=v})));
+  const own=clip&&clip.text===t&&clip.fm;let cut=0;applyCells(c=>rows.forEach((row,i)=>row.forEach((v,j)=>{const cc=R.c1+j,rr=R.r1+i;if(cc>=SH_COLS||rr>SH_ROWS){cut++;return}const k=colName(cc)+rr;v=String(v??'').slice(0,2000);if(v==='')delete c[k];else c[k]=v})),'',own?fm=>clip.fm.forEach((row,i)=>row.forEach((f,j)=>{const cc=R.c1+j,rr=R.r1+i;if(cc>=SH_COLS||rr>SH_ROWS)return;const k=colName(cc)+rr;if(f)fm[k]=f;else delete fm[k]})):null);
   const h=Math.min(rows.length,SH_ROWS-R.r1+1),w=Math.min(Math.max(...rows.map(r=>r.length)),SH_COLS-R.c1);
   selA=colName(R.c1)+R.r1;selB=clamp(R.c1+w-1,R.r1+h-1);hl();st.textContent=`Pasted ${h*w} cell${h*w===1?'':'s'}.`+(cut?` ${cut} did not fit in the grid (${colName(SH_COLS-1)}${SH_ROWS} is the last cell).`:'')};
  const fill=dir=>{const R=rect();
@@ -104,11 +113,48 @@ APPS.sheets={id:'sheets',name:'Sheets',icon:'sheets',bg:'#1f9d6e',w:940,h:620,re
  const sortRange=desc=>{const R=rect();if(R.r2===R.r1){st.textContent='Select two or more rows to sort.';return}
   const s=sh(),ev=sheetEval(s.cells||{}),rows=[];for(let r=R.r1;r<=R.r2;r++)rows.push({r,key:ev.val(colName(R.c1)+r)});
   const cmp=(a,b)=>{const x=a.key,y=b.key;if(x===''&&y!=='')return 1;if(y===''&&x!=='')return -1;const d=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'});return desc?-d:d};
-  rows.sort(cmp);applyCells(c=>{const old={...c};rows.forEach((o,i)=>{const to=R.r1+i;for(let cc=R.c1;cc<=R.c2;cc++){const k=colName(cc)+to,v=old[colName(cc)+o.r];if(v==null)delete c[k];else c[k]=shiftRefs(v,0,to-o.r)}})},`Sorted ${rangeName(R)} by column ${colName(R.c1)}, ${desc?'Z to A':'A to Z'}.`)};
+  rows.sort(cmp);applyCells(c=>{const old={...c};rows.forEach((o,i)=>{const to=R.r1+i;for(let cc=R.c1;cc<=R.c2;cc++){const k=colName(cc)+to,v=old[colName(cc)+o.r];if(v==null)delete c[k];else c[k]=shiftRefs(v,0,to-o.r)}})},`Sorted ${rangeName(R)} by column ${colName(R.c1)}, ${desc?'Z to A':'A to Z'}.`,fm=>{const old={...fm};rows.forEach((o,i)=>{const to=R.r1+i;for(let cc=R.c1;cc<=R.c2;cc++){const k=colName(cc)+to,f=old[colName(cc)+o.r];if(f)fm[k]=f;else delete fm[k]}})})};
+ // ---------- formats ----------
+ const fmtUI=()=>{const f=sh()?.fmt?.[selA]||{};$('.shnf',B).value=f.n||'';$('.shbb',B).setAttribute('aria-pressed',!!f.b);$('.shii',B).setAttribute('aria-pressed',!!f.i);$('.shal',B).value=f.al||'';$('.shbg',B).value=f.bg||''};
+ const setFmt=(key,val,msg)=>{const s=sh();if(!s)return;const R=rect(),fm={...(s.fmt||{})};
+  if(key==='b'||key==='i'){const on=!(fm[selA]?.[key]);val=on?1:0}
+  eachRef(R,k=>{const f={...(fm[k]||{})};if(key==='*'){delete fm[k];return}if(val)f[key]=val;else delete f[key];if(Object.keys(f).length)fm[k]=f;else delete fm[k]});
+  setMeta({fmt:fm},msg||'')};
+ const back=()=>{keepSel=true;go(selA)};
+ $('.shnf',B).onchange=e=>{setFmt('n',e.target.value);back()};$('.shal',B).onchange=e=>{setFmt('al',e.target.value);back()};$('.shbg',B).onchange=e=>{setFmt('bg',e.target.value);back()};
+ $('.shbb',B).onclick=()=>{setFmt('b');back()};$('.shii',B).onclick=()=>{setFmt('i');back()};$('.shcl',B).onclick=()=>{setFmt('*',null,'Cleared formatting in '+rangeName(rect())+'.');back()};
+ grid.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const k=e.key.toLowerCase();if(k==='b'||k==='i'){e.preventDefault();setFmt(k)}},true);
+ $('.shfz',B).onclick=()=>{const s=sh();if(s)setMeta({freeze:s.freeze?0:1},s.freeze?'Row 1 scrolls again.':'Row 1 stays in view.')};
+ // Column width: drag the edge of a column letter.
+ grid.addEventListener('pointerdown',e=>{const h=e.target.closest('.shrz');if(!h)return;e.preventDefault();e.stopPropagation();const c=h.dataset.col,x0=e.clientX,w0=sh()?.colW?.[c]||104,css=$('.shcw',B),base=css.textContent;h.setPointerCapture(e.pointerId);let w=w0;
+  h.onpointermove=m=>{w=Math.round(Math.max(40,Math.min(600,w0+m.clientX-x0)));css.textContent=base+`\n.shg td:nth-child(${c.charCodeAt(0)-63}) input{width:${w}px}`};
+  h.onpointerup=()=>{h.onpointermove=null;const s=sh();if(s&&w!==w0)setMeta({colW:{...(s.colW||{}),[c]:w}},`Column ${c} is ${w} pixels wide.`)}},true);
+ grid.addEventListener('dblclick',e=>{const h=e.target.closest('.shrz');if(!h)return;const s=sh();if(!s?.colW?.[h.dataset.col])return;const cw={...s.colW};delete cw[h.dataset.col];setMeta({colW:cw},'Column '+h.dataset.col+' is back to its normal width.')});
+ // ---------- charts ----------
+ const side=$('.shcharts',B),tip=$('.chtip',B);
+ const okRange=r=>/^[A-Z]\d{1,3}:[A-Z]\d{1,3}$/.test(r);
+ const rngRC=r=>{const [a,b]=r.split(':'),[c1,r1]=refRC(a),[c2,r2]=refRC(b);return {c1:Math.min(c1,c2),c2:Math.max(c1,c2),r1:Math.min(r1,r2),r2:Math.max(r1,r2)}};
+ const drawCharts=()=>{if(side.contains(document.activeElement)&&document.activeElement.matches('input'))return;const s=sh(),cs=(s?.charts||[]).filter(c=>okRange(c.range));side.hidden=!cs.length;if(!cs.length){side.innerHTML='';return}
+  const ev=sheetEval(s.cells||{}),F=s.fmt||{};
+  side.innerHTML=cs.map(c=>`<figure class="chcard" data-ch="${esc(c.id)}"><figcaption><input class="inp cht" value="${esc(c.title||'')}" placeholder="Chart title" aria-label="Chart title"><select class="btn chty" aria-label="Chart type"><option value="bar"${c.type==='bar'?' selected':''}>Bar</option><option value="line"${c.type==='line'?' selected':''}>Line</option><option value="pie"${c.type==='pie'?' selected':''}>Pie</option></select><button class="ib chx" aria-label="Remove chart" title="Remove chart">×</button></figcaption><div class="chsvg"></div><small class="mut">Data: ${esc(c.range)} <button class="ib chsel">Select</button></small></figure>`).join('');
+  cs.forEach(c=>{const R=rngRC(c.range),d=chartData(s.cells||{},R,ev),fc=R.c1+(d.labels.length&&R.c2>R.c1?1:0),nf=F[colName(fc)+(R.r1+1)]?.n||F[colName(fc)+R.r2]?.n;
+   $(`[data-ch="${CSS.escape(c.id)}"] .chsvg`,side).innerHTML=chartSVG(c.type,d,320,200,v=>shNum(v,nf))+(d.dropped?`<small class="mut">Showing the first ${CH_MAX} series.</small>`:'')})};
+ const addChart=type=>{const s=sh();if(!s)return;const R=rect();if(!multi()){st.textContent='Select the cells to chart first: labels in the first column, numbers next to them.';return}
+  const d=chartData(s.cells||{},R,sheetEval(s.cells||{}));if(!d.series.length){st.textContent='There are no numbers in '+rangeName(R)+' to chart.';return}
+  const c={id:newId('c'),type,range:colName(R.c1)+R.r1+':'+colName(R.c2)+R.r2,title:d.series.length===1?d.series[0].name:''};setMeta({charts:[...(s.charts||[]),c].slice(-6)},`Added a ${type} chart of ${c.range}.`)};
+ $('.shch',B).onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showCtx({clientX:r.left,clientY:r.bottom+4},[['Bar chart',()=>addChart('bar')],['Line chart',()=>addChart('line')],['Pie chart',()=>addChart('pie')]])};
+ const chOf=e=>{const id=e.target.closest('[data-ch]')?.dataset.ch,s=sh();return {s,id,c:s?.charts?.find(x=>x.id===id)}};
+ const chSet=(e,patch,msg)=>{const {s,id}=chOf(e);if(s)setMeta({charts:s.charts.map(x=>x.id===id?{...x,...patch}:x)},msg)};
+ side.addEventListener('change',e=>{if(e.target.matches('.chty'))chSet(e,{type:e.target.value});if(e.target.matches('.cht'))chSet(e,{title:e.target.value.trim().slice(0,80)})});
+ side.addEventListener('click',e=>{const {s,id,c}=chOf(e);if(!c)return;if(e.target.closest('.chx'))setMeta({charts:s.charts.filter(x=>x.id!==id)},'Removed the chart. Undo brings it back.');
+  if(e.target.closest('.chsel')){const R=rngRC(c.range);go(colName(R.c1)+R.r1);selB=colName(R.c2)+R.r2;hl()}});
+ side.addEventListener('pointermove',e=>{const m=e.target.closest?.('[data-tip]');if(!m){tip.hidden=true;return}const r=B.getBoundingClientRect();tip.textContent=m.dataset.tip;tip.hidden=false;
+  tip.style.left=Math.min(e.clientX-r.left+12,r.width-tip.offsetWidth-6)+'px';tip.style.top=Math.max(4,e.clientY-r.top-tip.offsetHeight-10)+'px'});
+ side.addEventListener('pointerleave',()=>{tip.hidden=true});
  const draw=()=>{const ss=sheets();if(cur&&!S.items.has(cur))cur=null;if(!cur){cur=ss[0]?.id||newSheet('My first sheet',[['Item','Amount'],['Rent','1200'],['Food','450'],['Travel','120'],['Total','=SUM(B2:B4)']]).id}
   const s=sh();$('.shp',B).innerHTML=sheets().map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.title)}</option>`).join('');if(document.activeElement!==$('.sht',B))$('.sht',B).value=s.title;W.title(tr('Sheets')+' · '+s.title);paint();ubtn()};
  const go=ref=>{const i=$(`input[data-c="${ref}"]`,grid);if(i){i.focus();i.select?.()}};
- grid.addEventListener('focusin',e=>{const i=e.target.closest('input[data-c]');if(!i)return;$$('td.on',grid).forEach(x=>x.classList.remove('on'));i.parentNode.classList.add('on');sel=i.dataset.c;if(keepSel&&multi()&&cellInRect(sel))keepSel=false;else{keepSel=false;selA=selB=sel}hl();const raw=sh()?.cells?.[sel]??'';i.value=raw;fx.value=raw});
+ grid.addEventListener('focusin',e=>{const i=e.target.closest('input[data-c]');if(!i)return;$$('td.on',grid).forEach(x=>x.classList.remove('on'));i.parentNode.classList.add('on');sel=i.dataset.c;if(keepSel&&multi()&&cellInRect(sel))keepSel=false;else{keepSel=false;selA=selB=sel}hl();fmtUI();const raw=sh()?.cells?.[sel]??'';i.value=raw;fx.value=raw});
  grid.addEventListener('focusout',e=>{const i=e.target.closest('input[data-c]');if(!i)return;commit(i.dataset.c,i.value);setTimeout(paint,0)});
  grid.addEventListener('input',e=>{const i=e.target.closest('input[data-c]');if(i)fx.value=i.value});
  grid.addEventListener('keydown',e=>{const i0=e.target.closest('input[data-c]');if(!i0)return;

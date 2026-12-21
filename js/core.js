@@ -53,7 +53,7 @@ const WALLS={
  Aurora:{sky1:'#06202a',sky2:'#1e6b5c',sun:'#d8fff0',h1:'#1d4a4a',h2:'#123236',h3:'#081a1e',stars:1}
 };
 const ACCENTS=['#e0673a','#d6416b','#2f7ae5','#1f9d6e','#8a5cf6','#c88a12'];
-const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true};
+const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
 const LOCK={on:false,checked:false};
 const lowPower=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760);
 const WALL_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -107,10 +107,15 @@ const SHORTCUTS=[
   ['Arrow keys','Move through the launcher, dock, menus and Files'],
   ['Home / End','Jump to the first or last item'],
   ['Enter','Open the selected item'],
-  ['Delete','Move the selected file to the Trash (in Files)']]],
+  ['Delete','Move the selected files to the Trash (in Files and on the desktop)'],
+  ['F2','Rename the selected file or folder (in Files)'],
+  ['Ctrl/Cmd + A','Select every file in the folder (in Files)'],
+  ['Shift + arrows','Select several files (in Files) or cells (in Sheets)']]],
  ['Editing',[
   ['Ctrl/Cmd + Z','Undo in Paint, Sheets, Files, Docs and text boxes'],
   ['Ctrl/Cmd + Shift + Z','Redo (Ctrl + Y also works)'],
+  ['Ctrl/Cmd + B / I','Bold or italic in Sheets'],
+  ['Ctrl/Cmd + D / R','Fill down or right in Sheets'],
   ['Enter','Send to Claude (Shift + Enter for a new line)'],
   ['Ctrl/Cmd + Enter','Run code in Code'],
   ['Up / Down','Command history in Terminal']]]];
@@ -287,6 +292,7 @@ const WM={z:20,wins:new Map(),n:0,top:null};
 const snapEl=$('#snap');
 function openApp(id,args={}){
  const kid=id;if(String(id).startsWith('mini:')){args={...args,appId:id.slice(5)};id='mini'}
+ if((id==='editor'||id==='code')&&args.fileId&&S.items.get(args.fileId)?.bin)id='preview';
  const app=APPS[id];if(!app)return null;
  const key=app.multi?id+':'+(args.fileId||args.appId||'new'+(++WM.n)):id;
  if(WM.wins.has(key)){const w=WM.wins.get(key);if(w.desk!==WM.desk)switchDesk(w.desk);w.el.classList.remove('min');focus(w);w.onArgs?.(args);return w}

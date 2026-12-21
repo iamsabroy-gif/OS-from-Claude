@@ -26,14 +26,15 @@ function setPages27(seg){return {
   <div class="card"><b>Left click</b><dl class="kv">
    <dt>Click</dt><dd>Select, press a button, put the cursor in text, pick a cell.</dd>
    <dt>Double-click</dt><dd>Open a desktop file (or one click, set above). Maximize a window from its title bar. Select a word in text.</dd>
-   <dt>Drag</dt><dd>Move a window by its title bar, resize it from any edge or corner, move files onto a folder, select a range of cells, draw in Paint.</dd>
-   <dt>Shift + click</dt><dd>Extend a selection of cells or text.</dd></dl></div>
+   <dt>Drag</dt><dd>Move a window by its title bar, resize it from any edge or corner, arrange desktop icons or drop them on a folder or the Trash, move files between Files and the desktop, select a range of cells, resize a Sheets column, draw in Paint.</dd>
+   <dt>Shift + click</dt><dd>Extend a selection of cells, files or text.</dd><dt>Ctrl + click</dt><dd>Add or remove one file from the selection in Files (Cmd + click on a Mac).</dd></dl></div>
   <div class="card"><b>Right click</b><dl class="kv">
    <dt>Desktop</dt><dd>New file, folder, note or task, tile or tidy windows, wallpaper, widgets, settings.</dd>
    <dt>Desktop file</dt><dd>Open, open in Code, show in Files, duplicate, history, ask Claude, move to Trash.</dd>
+   <dt>Desktop folder, app or Trash</dt><dd>Open, remove from the desktop, move to Trash.</dd>
    <dt>Dock icon</dt><dd>Open, close, pin or unpin, move left or right, dock settings.</dd>
    <dt>Window title or empty space</dt><dd>Minimize, maximize, snap left or right, move to another desktop, help, close.</dd>
-   <dt>Files</dt><dd>On a file: open, duplicate, history, share, move to Trash. On empty space: new file, new folder, upload.</dd>
+   <dt>Files</dt><dd>On a file: open, rename, duplicate, history, share, move to Trash. On several: move them all to a folder or the Trash. On empty space: new file, new folder, upload.</dd>
    <dt>Sheets cells</dt><dd>Cut, copy, paste, fill down or right, clear, sort.</dd>
    <dt>Text</dt><dd>Your browser's menu: cut, copy, paste and spelling.</dd></dl>
    <p class="mut" style="margin:0;font-size:13px">No right button? Use a two-finger tap, Ctrl + click on a Mac, or Shift + F10 on the keyboard. Pointer speed, scroll direction and swapping the left and right buttons are set on your device and apply here too.</p></div>`,

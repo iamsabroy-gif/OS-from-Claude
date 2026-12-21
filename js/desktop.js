@@ -24,7 +24,7 @@ function renderDock(){
    else{w.el.classList.remove('min');focus(w)}
   };
   b.oncontextmenu=e=>{e.preventDefault();const mv=k=>{const x=[...dockIds()],j=x.indexOf(id);const t=j+k;if(j<0||t<0||t>=x.length)return;[x[j],x[t]]=[x[t],x[j]];settings.dock=x;saveSettings()};
-   showCtx(e,[['Open '+a.name,()=>openApp(id)],ws.length?['Close '+a.name,()=>ws.forEach(w=>closeWin(w))]:0,null,...(pinned?[['Move left',()=>mv(-1)],['Move right',()=>mv(1)],['Unpin from dock',()=>pinApp(id,false)]]:[['Pin to dock',()=>pinApp(id,true)]]),null,['Dock settings',()=>openApp('set',{page:'appearance'})]].filter(x=>x!==0))};
+   showCtx(e,[['Open '+a.name,()=>openApp(id)],ws.length?['Close '+a.name,()=>ws.forEach(w=>closeWin(w))]:0,null,...(pinned?[['Move left',()=>mv(-1)],['Move right',()=>mv(1)],['Unpin from dock',()=>pinApp(id,false)]]:[['Pin to dock',()=>pinApp(id,true)]]),null,deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)],['Dock settings',()=>openApp('set',{page:'appearance'})]].filter(x=>x!==0))};
   d.append(b);
  };
  ids.forEach(id=>mk(id,true));
@@ -55,16 +55,10 @@ addEventListener('keydown',e=>{
 });
 
 // Right-click menu for a file, on the desktop and in Files. extra: items the caller adds (Files adds Move to Trash with undo).
-function fileMenu(f,extra=[]){return [['Open',()=>openApp('editor',{fileId:f.id})],['Open in Code',()=>openApp('code',{fileId:f.id})],['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
+function fileMenu(f,extra=[]){return [['Open',()=>openApp('editor',{fileId:f.id})],...(f.bin?[]:[['Open in Code',()=>openApp('code',{fileId:f.id})]]),['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
  ['Duplicate',()=>{const c=put({...f,id:newId(),name:uniqueName(f.name),system:false,updated:Date.now()});toast('Made '+(c?.name||'a copy')+'.',APPS.files)}],
  ['Version history',()=>openApp('history',{id:f.id})],...(typeof shareCopy==='function'?[['Copy to the Shared folder',()=>shareCopy(f)]]:[]),
  ['Ask Claude about it',()=>openApp('claude',{prompt:'Look at my file "'+f.name+'" and tell me what is in it in a few lines.'})],...(extra.length?[null,...extra]:f.system?[]:[null,['Move to Trash',()=>{remove(f.id);toast('Moved '+f.name+' to Trash.',APPS.files,null,{label:'Undo',fn:()=>restore(f.id)})}]])]}
-function renderIcons(){
- const box=$('#icons');box.innerHTML='';
- visibleFiles().filter(f=>!f.folder).slice(0,7).forEach(f=>{const b=el('button','dicon');b.innerHTML=`<span class="ico" style="background:rgba(255,255,255,.92);color:var(--acc)">${SVG.doc}</span>`;b.append(el('span',null,f.name));b.title=f.name;
-  b.onclick=e=>{if(e.detail===0||innerWidth<900||settings.clickOpen==='single'||e.detail>=2)openApp('editor',{fileId:f.id})};
-  b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showCtx(e,fileMenu(f))};box.append(b)});
-}
 function renderWidgets(){
  const t0=today();
  const evs=all('event').filter(e=>e.date>=t0).sort(evSort).slice(0,4);
@@ -82,7 +76,7 @@ const CTX=[['New file',()=>newFile('')],['New task',()=>openApp('tasks')],['Open
 function showCtx(e,list){closeMenus();ctx.innerHTML='';list.forEach(c=>{if(!c)return ctx.append(el('hr'));const b=el('button',null,c[0]);b.setAttribute('role','menuitem');b.onclick=()=>{closeMenus();c[1]()};ctx.append(b)});
  ctx.classList.add('on');ctx.style.left=Math.max(8,Math.min(e.clientX,innerWidth-ctx.offsetWidth-8))+'px';ctx.style.top=Math.max(8,Math.min(e.clientY,innerHeight-ctx.offsetHeight-8))+'px'}
 $('#wall').oncontextmenu=$('#icons').oncontextmenu=e=>{e.preventDefault();showCtx(e,CTX)};
-setTimeout(()=>{$('#spotg').oncontextmenu=e=>{const b=e.target.closest('[data-app]');if(!b)return;e.preventDefault();const id=b.dataset.app,inD=dockIds().includes(id);showCtx(e,[[inD?'Unpin from dock':'Pin to dock',()=>{const x=[...dockIds()];inD?x.splice(x.indexOf(id),1):x.push(id);settings.dock=x;saveSettings()}]])}});
+setTimeout(()=>{$('#spotg').oncontextmenu=e=>{const b=e.target.closest('[data-app]');if(!b)return;e.preventDefault();const id=b.dataset.app,inD=dockIds().includes(id);showCtx(e,[[inD?'Unpin from dock':'Pin to dock',()=>{const x=[...dockIds()];inD?x.splice(x.indexOf(id),1):x.push(id);settings.dock=x;saveSettings()}],deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)]])}});
 
 const spot=$('#spot'),sq=$('#spotq'),sl=$('#spotl'),sg=$('#spotg');let sel=0,items=[];
 let spotFrom=null;

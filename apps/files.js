@@ -1,7 +1,7 @@
 // Claude OS · apps/files.js · App: files.
 // Classic script: shares top-level names with the other files. index.html loads them in a fixed order.
 APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render(W,args){
- let cur=args.folder||'',view='files',armed=null,adding=false,drag=null;
+ let cur=args.folder||'',view='files',armed=null,adding=false,drag=null,sel=new Set(),anchor=null,renaming=null;
  W.body.innerHTML=`<div class="setw" style="grid-template-columns:170px minmax(0,1fr)"><nav></nav><div class="fmain"><div class="tb"><button class="btn pri nf">New file</button><button class="btn nd">New folder</button><label class="btn up" style="display:inline-flex;align-items:center">Add files<input type="file" multiple hidden class="fi"></label><label class="btn up upd" style="display:inline-flex;align-items:center">Add folder<input type="file" multiple webkitdirectory hidden class="fdi"></label><input class="inp q" placeholder="Search" aria-label="Search files" style="flex:1;min-width:100px"></div><div class="tb crumb"></div><div class="flist scroll"></div></div></div>`;
  const nav=$('nav',W.body),box=$('.flist',W.body),q=$('.q',W.body),crumb=$('.crumb',W.body),main=$('.fmain',W.body);
  const fmt=t=>t?new Date(t).toLocaleString([], tOpt({month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:undefined})):'System';
@@ -25,8 +25,9 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   if(!fs.length&&!ds.length){box.innerHTML=`<div class="empty">${ql?'Nothing matches.':cur?'This folder is empty. Drag files here, upload some, or make a new one.':'No files yet. Make one, upload one, or ask Claude to.'}</div>`;return}
   const opts=`<option value="">Move…</option><option value="/">All files</option>`+folders().map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
   box.innerHTML='<table><thead><tr><th>Name</th><th>Modified</th><th></th></tr></thead><tbody>'+
-   ds.map(d=>{const n=all('file').filter(f=>f.folder===d.id&&!f.trashed).length;return `<tr class="f fold" tabindex="-1" data-fold="${esc(d.id)}"><td><span class="fn">${fico}${esc(d.name)}</span></td><td class="mut">${n} file${n===1?'':'s'}</td><td style="text-align:right"><button class="btn deld">${armed===d.id?(n?'Trash folder and files?':'Delete?'):'Delete'}</button></td></tr>`}).join('')+
-   fs.map(f=>`<tr class="f" tabindex="-1" draggable="${f.system?'false':'true'}" data-id="${esc(f.id)}"><td><span class="fn">${SVG.doc}${esc(f.name)}</span>${ql&&f.folder?`<small class="mut">in ${esc(folderName(f.folder))}</small>`:''}</td><td class="mut">${esc(fmt(f.updated))}</td><td style="text-align:right;white-space:nowrap">${f.system?'':`<select class="btn mv" aria-label="Move ${esc(f.name)}">${opts}</select> `}<button class="btn del">${armed===f.id?'Delete?':'Delete'}</button></td></tr>`).join('')+'</tbody></table>';rove();
+   ds.map(d=>{const n=all('file').filter(f=>f.folder===d.id&&!f.trashed).length;return `<tr class="f fold" tabindex="-1" data-fold="${esc(d.id)}"><td>${renaming===d.id?rnInput(d.name):`<span class="fn">${fico}${esc(d.name)}</span>`}</td><td class="mut">${n} file${n===1?'':'s'}</td><td style="text-align:right"><button class="btn deld">${armed===d.id?(n?'Trash folder and files?':'Delete?'):'Delete'}</button></td></tr>`}).join('')+
+   fs.map(f=>`<tr class="f" tabindex="-1" draggable="${f.system?'false':'true'}" data-id="${esc(f.id)}"><td>${renaming===f.id?rnInput(f.name):`<span class="fn">${SVG.doc}${esc(f.name)}</span>`}${f.bin?`<small class="mut ftype">${esc(binLabel(f))}</small>`:''}${ql&&f.folder?`<small class="mut">in ${esc(folderName(f.folder))}</small>`:''}</td><td class="mut">${esc(fmt(f.updated))}</td><td style="text-align:right;white-space:nowrap">${f.system?'':`<select class="btn mv" aria-label="Move ${esc(f.name)}">${opts}</select> `}<button class="btn del">${armed===f.id?'Delete?':'Delete'}</button></td></tr>`).join('')+'</tbody></table>';rove();markSel();
+  const rn=$('input.rn',box);if(rn){rn.focus();const dot=rn.value.lastIndexOf('.');rn.setSelectionRange(0,dot>0?dot:rn.value.length)}
  };
  const U=[],R=[],nm=id=>S.items.get(id)?.name||'item';
  // Run a change and remember the items it touches so it can be undone. System files are only hidden, so undo un-hides them.
@@ -37,6 +38,26 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
  const redoF=()=>{const o=R.pop();if(!o)return false;o.fn();U.push(o);return true};
  const del=k=>{const d=S.items.get(k);if(d?.type==='folder'){const ids=all('file').filter(f=>f.folder===k).map(f=>f.id);act(`Deleted folder ${d.name}`,[k,...ids],()=>remove(k))}else act(`Moved ${nm(k)} to Trash`,[k],()=>remove(k))};
  const move=(f,to)=>{if((f.folder||'')===to)return;act(`Moved ${f.name} to ${to?folderName(to):'All files'}`,[f.id],()=>{const x=S.items.get(f.id);if(x)put({...x,folder:to})})};
+ // Several items at once: Ctrl/Cmd-click adds one, Shift-click a run, Ctrl+A all.
+ const delMany=keys=>{keys=keys.filter(k=>S.items.has(k));if(keys.length<2)return keys[0]&&del(keys[0]);const ids=[];keys.forEach(k=>{ids.push(k);if(S.items.get(k)?.type==='folder')ids.push(...all('file').filter(f=>f.folder===k).map(f=>f.id))});
+  sel.clear();act(`Moved ${keys.length} items to Trash`,ids,()=>keys.forEach(k=>remove(k)))};
+ const moveMany=(ids,to)=>{ids=ids.filter(i=>S.items.get(i)?.type==='file'&&!S.items.get(i).system&&(S.items.get(i).folder||'')!==to);if(!ids.length)return;if(ids.length===1)return move(S.items.get(ids[0]),to);
+  act(`Moved ${ids.length} files to ${to?folderName(to):'All files'}`,ids,()=>ids.forEach(i=>{const x=S.items.get(i);if(x)put({...x,folder:to})}))};
+ const markSel=()=>rows().forEach(r=>{const on=sel.has(rowKey(r));r.classList.toggle('sel',on);r.setAttribute('aria-selected',on)});
+ const pick=(r,e)=>{const k=rowKey(r);if(!k)return;
+  if(e&&(e.ctrlKey||e.metaKey)){sel.has(k)?sel.delete(k):sel.add(k);anchor=k}
+  else if(e?.shiftKey&&anchor){const rs=rows(),a=rs.findIndex(x=>rowKey(x)===anchor),b=rs.indexOf(r);if(a<0){sel=new Set([k]);anchor=k}else{sel=new Set(rs.slice(Math.min(a,b),Math.max(a,b)+1).map(rowKey))}}
+  else{sel=new Set([k]);anchor=k}markSel()};
+ // Rename in place: F2, the right-click menu, or a slow second click on a selected name.
+ const rnInput=n=>`<input class="inp rn" value="${esc(n)}" aria-label="New name" maxlength="120" style="width:min(320px,100%)">`;
+ const startRename=k=>{const x=S.items.get(k);if(!x||x.system||view==='trash')return;renaming=k;draw()};
+ const endRename=ok=>{const k=renaming,i=$('input.rn',box);if(!k)return;renaming=null;const x=S.items.get(k),v=(i?.value||'').trim().replace(/[\\/]/g,' ').slice(0,120);box.dataset.kb=1;fk=k;
+  if(!ok||!x||!v||v===x.name){draw();return}
+  const clash=x.type==='folder'?folders().some(f=>f.id!==k&&f.name.toLowerCase()===v.toLowerCase()):visibleFiles().some(f=>f.id!==k&&(f.folder||'')===(x.folder||'')&&f.name.toLowerCase()===v.toLowerCase());
+  if(clash){toast(`There is already ${x.type==='folder'?'a folder':'a file'} called ${v}.`,APPS.files);draw();return}
+  act(`Renamed ${x.name} to ${v}`,[k],()=>{const y=S.items.get(k);if(y)put({...y,name:v})});draw()};
+ box.addEventListener('keydown',e=>{if(!e.target.matches('input.rn'))return;e.stopPropagation();if(e.key==='Enter'){e.preventDefault();endRename(true)}else if(e.key==='Escape'){e.preventDefault();endRename(false)}},true);
+ box.addEventListener('focusout',e=>{if(e.target.matches?.('input.rn')&&renaming)setTimeout(()=>{if(renaming&&!$('input.rn',box)?.matches(':focus'))endRename(true)},0)});
  W.undo=a=>isTextField(a)?false:undoF();W.redo=a=>isTextField(a)?false:redoF();
  // Keyboard: one tab stop in the list; arrows/Home/End move, Enter opens, Delete moves to Trash (undoable).
  let fk=null,fi=0;
@@ -46,30 +67,41 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   rs.forEach(x=>x.tabIndex=x===r?0:-1);if(box.dataset.kb){delete box.dataset.kb;r.focus()}};
  box.addEventListener('focusin',e=>{const r=e.target.closest('tbody tr');if(!r)return;fk=rowKey(r);fi=rows().indexOf(r);rows().forEach(x=>x.tabIndex=x===r?0:-1)});
  box.addEventListener('keydown',e=>{const r=e.target.closest('tbody tr');if(!r||e.target!==r)return;
-  if(arrowNav(e,rows(),{axis:'vertical',wrap:false}))return;
+  if(arrowNav(e,rows(),{axis:'vertical',wrap:false})){const n=document.activeElement?.closest?.('tbody tr');if(n)pick(n,e.shiftKey?{shiftKey:true}:null);return}
   const k=rowKey(r);
+  if(e.key==='F2'){e.preventDefault();startRename(k);return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(rows().map(rowKey));markSel();return}
+  if(e.key==='Escape'&&sel.size>1){e.preventDefault();sel=new Set([k]);markSel();return}
+  if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'&&sel.size&&(sel.size>1||!sel.has(k))){e.preventDefault();const rs=rows(),last=rs.filter(x=>sel.has(rowKey(x))).pop();fk=rowKey(rs[rs.indexOf(last)+1])||null;box.dataset.kb=1;delMany([...sel]);return}
   if(e.key==='Enter'){e.preventDefault();if(view==='trash')return;if(r.dataset.fold){box.dataset.kb=1;fk=null;fi=0;go(r.dataset.fold)}else openApp('editor',{fileId:k})}
   else if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'){e.preventDefault();fi=rows().indexOf(r);fk=rowKey(rows()[fi+1]||rows()[fi-1]);box.dataset.kb=1;del(k)}});
- const go=k=>{armed=null;adding=false;q.value='';if(k==='trash')view='trash';else{view='files';cur=k==='root'?'':k}draw()};
+ const go=k=>{armed=null;adding=false;sel.clear();renaming=null;q.value='';if(k==='trash')view='trash';else{view='files';cur=k==='root'?'':k}draw()};
  nav.onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.k)};
  crumb.onclick=e=>{if(e.target.closest('.home'))go('root');if(e.target.closest('.cx')){adding=false;draw()}
-  if(e.target.closest('.empt')){if(armed!=='empty'){armed='empty';draw();return}armed=null;trashed().forEach(f=>remove(f.id,true))}};
+  if(e.target.closest('.empt')){if(armed!=='empty'){armed='empty';draw();return}armed=null;trashed().forEach(f=>{binForget(f);remove(f.id,true)})}};
  crumb.onsubmit=e=>{e.preventDefault();const v=$('input',crumb).value.trim();if(!v)return;adding=false;cur=ensureFolder(v);view='files';draw()};
  box.onclick=e=>{
   const r=e.target.closest('tr');if(!r||e.target.closest('select'))return;
   const id=r.dataset.id,fd=r.dataset.fold;
   if(e.target.closest('.rs')){act(`Restored ${nm(id)}`,[id],()=>restore(id));return}
-  if(e.target.closest('.kill')){if(armed!==id){armed=id;draw();return}armed=null;remove(id,true);return}
+  if(e.target.closest('.kill')){if(armed!==id){armed=id;draw();return}armed=null;binForget(S.items.get(id));remove(id,true);return}
   if(e.target.closest('.del,.deld')){const k=id||fd;if(armed!==k){armed=k;draw();return}armed=null;del(k);return}
-  if(fd)return go(fd);
-  if(id&&view!=='trash')openApp('editor',{fileId:id});
+  if(e.target.closest('input.rn,select'))return;
+  const was=sel.size===1&&sel.has(id||fd);pick(r,e);if(e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(e.detail>=2||settings.clickOpen==='single'||innerWidth<900){if(fd)return go(fd);if(id&&view!=='trash')openApp('editor',{fileId:id});return}
+  // A second, slower click on the name of the selected item renames it.
+  if(was&&e.target.closest('.fn')&&view!=='trash'){clearTimeout(box._rn);box._rn=setTimeout(()=>{if(sel.size===1&&sel.has(id||fd))startRename(id||fd)},550)}
  };
+ box.addEventListener('dblclick',()=>clearTimeout(box._rn));
  // Right-click: a menu for the row under the pointer, or for the folder itself on empty space.
  W.body.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select'))return;const r=e.target.closest('tbody tr');e.preventDefault();e.stopPropagation();
-  const id=r?.dataset.id,fd=r?.dataset.fold;if(r)r.focus();
-  if(id&&view==='trash')return showCtx(e,[['Restore',()=>act(`Restored ${nm(id)}`,[id],()=>restore(id))],null,['Delete forever',()=>remove(id,true)]]);
-  if(id){const f=S.items.get(id);if(f)showCtx(e,fileMenu(f,[[f.system?'Hide (Delete)':'Move to Trash (Delete)',()=>del(id)]]));return}
-  if(fd)return showCtx(e,[['Open',()=>go(fd)],null,['Delete folder',()=>del(fd)]]);
+  const id=r?.dataset.id,fd=r?.dataset.fold;if(r){if(!sel.has(rowKey(r)))pick(r);r.focus()}
+  if(r&&sel.size>1&&view!=='trash'){const ks=[...sel],fids=ks.filter(k=>S.items.get(k)?.type==='file');
+   return showCtx(e,[[`Open ${fids.length} file${fids.length===1?'':'s'}`,()=>fids.slice(0,8).forEach(i=>openApp('editor',{fileId:i}))],null,['Move to All files',()=>moveMany(fids,'')],...folders().slice(0,8).map(d=>['Move to '+d.name,()=>moveMany(fids,d.id)]),null,[`Move ${ks.length} items to Trash`,()=>delMany(ks)]])}
+  if(r&&sel.size>1&&view==='trash'){const ks=[...sel];return showCtx(e,[[`Restore ${ks.length} items`,()=>act(`Restored ${ks.length} items`,ks,()=>ks.forEach(k=>restore(k)))],null,[`Delete ${ks.length} forever`,()=>ks.forEach(k=>{binForget(S.items.get(k));remove(k,true)})]])}
+  if(id&&view==='trash')return showCtx(e,[['Restore',()=>act(`Restored ${nm(id)}`,[id],()=>restore(id))],null,['Delete forever',()=>{binForget(S.items.get(id));remove(id,true)}]]);
+  if(id){const f=S.items.get(id);if(f)showCtx(e,fileMenu(f,[...(f.system?[]:[['Rename (F2)',()=>startRename(id)]]),[f.system?'Hide (Delete)':'Move to Trash (Delete)',()=>del(id)]]));return}
+  if(fd)return showCtx(e,[['Open',()=>go(fd)],['Rename (F2)',()=>startRename(fd)],null,['Delete folder',()=>del(fd)]]);
   showCtx(e,view==='trash'?[['Back to all files',()=>go('root')]]:[['New file',()=>newFile(cur)],['New folder',()=>{adding=true;draw()}],['Upload files…',()=>$('.fi',W.body).click()],null,['Open Trash',()=>go('trash')],...(U.length?[null,['Undo: '+U[U.length-1].label,()=>undoF()]]:[])])});
  box.onchange=e=>{const m=e.target.closest('.mv');if(!m||!m.value)return;const f=S.items.get(m.closest('tr').dataset.id);if(f)move(f,m.value==='/'?'':m.value)};
  $('.nf',W.body).onclick=()=>newFile(cur);
@@ -82,7 +114,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   if(n)toast(`Uploaded ${n} file${n===1?'':'s'}.`,APPS.files)};
  $('.fi',W.body).onchange=e=>{importEntries(filesFromInput(e.target.files).map(x=>({...x,path:''})),view==='trash'?'':cur);e.target.value=''};
  $('.fdi',W.body).onchange=e=>{importEntries(filesFromInput(e.target.files),view==='trash'?'':cur);e.target.value=''};
- box.ondragstart=e=>{const r=e.target.closest('tr[data-id]');if(!r)return;drag=r.dataset.id;e.dataTransfer.setData('text/plain',S.items.get(drag)?.name||'');e.dataTransfer.effectAllowed='move'};
+ box.ondragstart=e=>{const r=e.target.closest('tr[data-id]');if(!r)return;if(!sel.has(r.dataset.id))pick(r);drag=[...sel].filter(k=>S.items.get(k)?.type==='file'&&!S.items.get(k).system);if(!drag.length)drag=[r.dataset.id];e.dataTransfer.setData('text/plain',drag.map(k=>S.items.get(k)?.name||'').join('\n'));e.dataTransfer.setData('application/x-claudeos-files',JSON.stringify(drag));e.dataTransfer.effectAllowed='move'};
  box.ondragend=()=>{drag=null;$$('.drop',W.body).forEach(x=>x.classList.remove('drop'))};
  const target=e=>e.target.closest?.('tr[data-fold],nav button[data-k]');
  W.body.addEventListener('dragover',e=>{const t=target(e);$$('.drop',W.body).forEach(x=>x!==t&&x.classList.remove('drop'));
@@ -90,9 +122,9 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   else if(!drag&&e.dataTransfer.types.includes('Files')){e.preventDefault();main.classList.add('drag')}});
  W.body.addEventListener('dragleave',e=>{if(!W.body.contains(e.relatedTarget))main.classList.remove('drag')});
  W.body.addEventListener('drop',e=>{main.classList.remove('drag');const t=target(e);
-  if(drag){e.preventDefault();const f=S.items.get(drag);if(f&&t){if(t.dataset.k==='trash')del(f.id);else move(f,t.dataset.fold||(t.dataset.k==='root'?'':t.dataset.k))}drag=null;return}
+  if(drag){e.preventDefault();if(t){if(t.dataset.k==='trash')delMany(drag);else moveMany(drag,t.dataset.fold||(t.dataset.k==='root'?'':t.dataset.k))}drag=null;return}
   if(e.dataTransfer.files?.length){e.preventDefault();const dest=view==='trash'?'':cur;entriesFrom(e.dataTransfer).then(l=>importEntries(l,dest))}});
- W.onArgs=a=>{if(a?.folder)go(a.folder)};
+ W.onArgs=a=>{if(a?.folder)go(a.folder)};if(args.folder==='trash'){cur='';view='trash'}
  q.oninput=draw;on(W,draw);draw();
 }};
 function newFile(folder){const n=uniqueName('Untitled.txt');const f=put({id:newId(),type:'file',name:n,content:'',folder:typeof folder==='string'?folder:''});openApp('editor',{fileId:f.id})}
