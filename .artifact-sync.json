@@ -1,0 +1,13 @@
+{
+  "artifact": {
+    "slug": "6f1b24ba-ab0b-42fe-9846-d1ed44bf3417",
+    "title": "Claude OS",
+    "url": "https://claude.ai/artifact/EikZd8r6EsSWuijmu5J8jp"
+  },
+  "synced_version": "1797836069-bc32",
+  "files": {
+    "index.html": "38772e29f38e33d41baab879ba328686a7f013da2e866bf56b033eca98e62fde",
+    "os.css": "c951dae7f2229529a46cb61ccd60d6482d178ef15e6834234862427faa3f7bc2",
+    "os.js": "e512495a3498ccc6b5c00a94dd9996a354d508fc6d074a1d5608760e99fd6378"
+  }
+}
