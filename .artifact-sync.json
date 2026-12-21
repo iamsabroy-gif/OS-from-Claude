@@ -4,10 +4,10 @@
     "title": "Claude OS",
     "url": "https://claude.ai/artifact/EikZd8r6EsSWuijmu5J8jp"
   },
-  "synced_version": "1797836069-bc32",
+  "synced_version": "1797839164-6d0d",
   "files": {
     "index.html": "38772e29f38e33d41baab879ba328686a7f013da2e866bf56b033eca98e62fde",
-    "os.css": "c951dae7f2229529a46cb61ccd60d6482d178ef15e6834234862427faa3f7bc2",
-    "os.js": "e512495a3498ccc6b5c00a94dd9996a354d508fc6d074a1d5608760e99fd6378"
+    "os.css": "1e82070a437f4840b2dca7828e519743154b50af7f47b7981b98859cef7a80df",
+    "os.js": "2efb4de5c937779e7154f8f7fb0a701f88abffc1ea1dd4e3a07c22023604af5a"
   }
 }
