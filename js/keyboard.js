@@ -58,6 +58,9 @@ addEventListener('keydown',e=>{
 
 // ---------- shortcuts sheet ----------
 const KEYS={from:null};
+addEventListener('contextmenu',e=>{if(e.defaultPrevented)return;const w=e.target.closest?.('section.win');if(!w)return;
+ if(e.target.closest('input,textarea,select,[contenteditable=""],[contenteditable=true],a[href],img,video,audio')||String(getSelection()).trim())return;
+ const W=[...WM.wins.values()].find(x=>x.el===w);if(!W)return;e.preventDefault();showCtx(e,winMenu(W))});
 function openKeys(){
  if($('#keys')?.classList.contains('on'))return;
  let o=$('#keys');

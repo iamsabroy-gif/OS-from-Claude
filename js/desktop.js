@@ -54,10 +54,16 @@ addEventListener('keydown',e=>{
  e.preventDefault();openSpot();const q=$('#spotq');q.value=e.key;q.dispatchEvent(new Event('input'));
 });
 
+// Right-click menu for a file, on the desktop and in Files. extra: items the caller adds (Files adds Move to Trash with undo).
+function fileMenu(f,extra=[]){return [['Open',()=>openApp('editor',{fileId:f.id})],['Open in Code',()=>openApp('code',{fileId:f.id})],['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
+ ['Duplicate',()=>{const c=put({...f,id:newId(),name:uniqueName(f.name),system:false,updated:Date.now()});toast('Made '+(c?.name||'a copy')+'.',APPS.files)}],
+ ['Version history',()=>openApp('history',{id:f.id})],...(typeof shareCopy==='function'?[['Copy to the Shared folder',()=>shareCopy(f)]]:[]),
+ ['Ask Claude about it',()=>openApp('claude',{prompt:'Look at my file "'+f.name+'" and tell me what is in it in a few lines.'})],...(extra.length?[null,...extra]:f.system?[]:[null,['Move to Trash',()=>{remove(f.id);toast('Moved '+f.name+' to Trash.',APPS.files,null,{label:'Undo',fn:()=>restore(f.id)})}]])]}
 function renderIcons(){
  const box=$('#icons');box.innerHTML='';
  visibleFiles().filter(f=>!f.folder).slice(0,7).forEach(f=>{const b=el('button','dicon');b.innerHTML=`<span class="ico" style="background:rgba(255,255,255,.92);color:var(--acc)">${SVG.doc}</span>`;b.append(el('span',null,f.name));b.title=f.name;
-  b.onclick=e=>{if(e.detail===0||innerWidth<900||settings.clickOpen==='single'||e.detail>=2)openApp('editor',{fileId:f.id})};box.append(b)});
+  b.onclick=e=>{if(e.detail===0||innerWidth<900||settings.clickOpen==='single'||e.detail>=2)openApp('editor',{fileId:f.id})};
+  b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showCtx(e,fileMenu(f))};box.append(b)});
 }
 function renderWidgets(){
  const t0=today();

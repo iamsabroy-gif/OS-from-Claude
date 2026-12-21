@@ -64,6 +64,13 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   if(fd)return go(fd);
   if(id&&view!=='trash')openApp('editor',{fileId:id});
  };
+ // Right-click: a menu for the row under the pointer, or for the folder itself on empty space.
+ W.body.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select'))return;const r=e.target.closest('tbody tr');e.preventDefault();e.stopPropagation();
+  const id=r?.dataset.id,fd=r?.dataset.fold;if(r)r.focus();
+  if(id&&view==='trash')return showCtx(e,[['Restore',()=>act(`Restored ${nm(id)}`,[id],()=>restore(id))],null,['Delete forever',()=>remove(id,true)]]);
+  if(id){const f=S.items.get(id);if(f)showCtx(e,fileMenu(f,[[f.system?'Hide (Delete)':'Move to Trash (Delete)',()=>del(id)]]));return}
+  if(fd)return showCtx(e,[['Open',()=>go(fd)],null,['Delete folder',()=>del(fd)]]);
+  showCtx(e,view==='trash'?[['Back to all files',()=>go('root')]]:[['New file',()=>newFile(cur)],['New folder',()=>{adding=true;draw()}],['Upload files…',()=>$('.fi',W.body).click()],null,['Open Trash',()=>go('trash')],...(U.length?[null,['Undo: '+U[U.length-1].label,()=>undoF()]]:[])])});
  box.onchange=e=>{const m=e.target.closest('.mv');if(!m||!m.value)return;const f=S.items.get(m.closest('tr').dataset.id);if(f)move(f,m.value==='/'?'':m.value)};
  $('.nf',W.body).onclick=()=>newFile(cur);
  $('.nd',W.body).onclick=()=>{adding=true;draw()};

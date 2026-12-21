@@ -306,8 +306,7 @@ function openApp(id,args={}){
  $('.x',win).onclick=e=>{e.stopPropagation();win.classList.toggle('max')};
  const hd=$('header',win);
  hd.ondblclick=e=>{if(!e.target.closest('button'))win.classList.toggle('max')};
- hd.oncontextmenu=e=>{e.preventDefault();const l=[];for(let i=0;i<WM.ndesk;i++)if(i!==W.desk)l.push(['Move to desktop '+(i+1),()=>moveToDesk(W,i)]);if(WM.ndesk<4)l.push(['Move to a new desktop',()=>moveToDesk(W,WM.ndesk)]);
-  showCtx(e,[...l,null,['Help for '+W.app.name+' (F1)',()=>openApp('help',{topic:W.app.id})],null,['Snap left',()=>snapWin(W,'l')],['Snap right',()=>snapWin(W,'r')],['Maximize',()=>snapWin(W,'t')],null,['Close',()=>closeWin(W)]])};
+ hd.oncontextmenu=e=>{e.preventDefault();showCtx(e,winMenu(W))};
  hd.onpointerdown=e=>{
   if(e.target.closest('button')||innerWidth<=700)return;
   if(win.classList.contains('max')){const r=e.clientX/innerWidth;win.classList.remove('max');win.style.left=(e.clientX-win.offsetWidth*r)+'px';win.style.top='0px'}
@@ -324,6 +323,10 @@ function openApp(id,args={}){
  focus(W);renderDock();
  return W;
 }
+// The window menu: right-click a title bar, or an empty part of a window.
+function winMenu(W){const win=W.el,l=[];for(let i=0;i<WM.ndesk;i++)if(i!==W.desk)l.push(['Move to desktop '+(i+1),()=>moveToDesk(W,i)]);if(WM.ndesk<4)l.push(['Move to a new desktop',()=>moveToDesk(W,WM.ndesk)]);
+ const mx=win.classList.contains('max');
+ return [['Minimize',()=>{win.classList.add('min');pickTop()}],[mx?'Restore size':'Maximize',()=>mx?win.classList.remove('max'):snapWin(W,'t')],['Snap left',()=>snapWin(W,'l')],['Snap right',()=>snapWin(W,'r')],null,...l,...(l.length?[null]:[]),['Help for '+W.app.name+' (F1)',()=>openApp('help',{topic:W.app.id})],null,['Close',()=>closeWin(W)]]}
 // Resize from any edge or corner, like a desktop OS. Handles sit inside the window's edge.
 function addResize(W){const win=W.el;
  for(const d of ['n','s','e','w','ne','nw','se','sw']){const h=el('div','rz rz-'+d);h.setAttribute('aria-hidden','true');win.append(h);

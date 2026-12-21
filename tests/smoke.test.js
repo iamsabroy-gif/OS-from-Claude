@@ -373,3 +373,31 @@ test('Settings: Display, Mouse and Date and time pages work',async()=>{
   assert.deepEqual(errors,[]);
   await page.close();
 });
+
+test('right-click menus: desktop file, Files row and empty space, window body',async()=>{
+  const {page,errors}=await boot();
+  const items=async()=>(await page.locator('#ctx.on button').allTextContents());
+  await page.locator('#icons .dicon').first().click({button:'right'});
+  assert.ok((await items()).includes('Show in Files'),'desktop file menu');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>openApp('files'));
+  const fw=page.locator('.win.top');
+  await fw.locator('tbody tr[data-id]').first().click({button:'right'});
+  const fm=await items();assert.ok(fm.includes('Duplicate')&&fm.includes('Open'),'file row menu: '+fm);
+  await page.keyboard.press('Escape');
+  await fw.locator('.body').click({button:'right',position:{x:400,y:420}});
+  assert.ok((await items()).includes('New folder'),'empty space menu');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>openApp('calc'));
+  const cw=page.locator('.win.top');
+  await cw.locator('header h2').click({button:'right'});
+  assert.ok((await items()).includes('Minimize'),'title bar menu');
+  await page.keyboard.press('Escape');
+  const bb=await cw.locator('.body').boundingBox();
+  await page.mouse.click(bb.x+4,bb.y+bb.height-4,{button:'right'});
+  assert.ok((await items()).includes('Close'),'window body falls back to the window menu');
+  await page.locator('#ctx.on button',{hasText:'Close'}).click();
+  assert.equal(await page.evaluate(()=>[...__os.WM.wins.values()].some(w=>w.app.id==='calc')),false);
+  assert.deepEqual(errors,[]);
+  await page.close();
+});

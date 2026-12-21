@@ -23,14 +23,20 @@ function setPages27(seg){return {
   <div class="card">${setRow('Open desktop items with','How a click on a desktop file opens it. On small screens one tap always opens.',seg('clickOpen',[['double','Double-click'],['single','Single click']]))}
    ${setRow('Pointer size','A larger arrow that is easier to see.',seg('cursor',[['normal','Normal'],['large','Large']]))}
    ${setRow('Snap windows when dragging','Drag a window to a screen edge to fill half, a corner for a quarter, or the top to maximize.',seg('snapDrag',[[true,'On'],[false,'Off']]))}</div>
-  <div class="card"><b>What the mouse does</b><dl class="kv">
-   <dt>Move a window</dt><dd>Drag its title bar.</dd>
-   <dt>Resize a window</dt><dd>Drag any edge or corner.</dd>
-   <dt>Maximize</dt><dd>Double-click the title bar, or the green button.</dd>
-   <dt>More options</dt><dd>Right-click the desktop, a dock icon, a window title, a file or a cell.</dd>
-   <dt>Move files</dt><dd>Drag them onto a folder in Files.</dd>
-   <dt>Select cells</dt><dd>Drag in Sheets, or Shift-click to extend. Click a column or row header to select it all.</dd></dl>
-   <p class="mut" style="margin:0;font-size:13px">Pointer speed, scrolling direction and the primary button are set on your device and work here too.</p></div>`,
+  <div class="card"><b>Left click</b><dl class="kv">
+   <dt>Click</dt><dd>Select, press a button, put the cursor in text, pick a cell.</dd>
+   <dt>Double-click</dt><dd>Open a desktop file (or one click, set above). Maximize a window from its title bar. Select a word in text.</dd>
+   <dt>Drag</dt><dd>Move a window by its title bar, resize it from any edge or corner, move files onto a folder, select a range of cells, draw in Paint.</dd>
+   <dt>Shift + click</dt><dd>Extend a selection of cells or text.</dd></dl></div>
+  <div class="card"><b>Right click</b><dl class="kv">
+   <dt>Desktop</dt><dd>New file, folder, note or task, tile or tidy windows, wallpaper, widgets, settings.</dd>
+   <dt>Desktop file</dt><dd>Open, open in Code, show in Files, duplicate, history, ask Claude, move to Trash.</dd>
+   <dt>Dock icon</dt><dd>Open, close, pin or unpin, move left or right, dock settings.</dd>
+   <dt>Window title or empty space</dt><dd>Minimize, maximize, snap left or right, move to another desktop, help, close.</dd>
+   <dt>Files</dt><dd>On a file: open, duplicate, history, share, move to Trash. On empty space: new file, new folder, upload.</dd>
+   <dt>Sheets cells</dt><dd>Cut, copy, paste, fill down or right, clear, sort.</dd>
+   <dt>Text</dt><dd>Your browser's menu: cut, copy, paste and spelling.</dd></dl>
+   <p class="mut" style="margin:0;font-size:13px">No right button? Use a two-finger tap, Ctrl + click on a Mac, or Shift + F10 on the keyboard. Pointer speed, scroll direction and swapping the left and right buttons are set on your device and apply here too.</p></div>`,
  datetime:()=>{const d=new Date(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone,off=-d.getTimezoneOffset(),os=(off<0?'-':'+')+String(Math.floor(Math.abs(off)/60)).padStart(2,'0')+':'+String(Math.abs(off)%60).padStart(2,'0');
   return `<h2>${tr('Date and time')}</h2>
   <div class="card"><div class="row"><div><b style="font-size:26px" class="dtnow">${esc(d.toLocaleTimeString([],tOpt({hour:'numeric',minute:'2-digit'})))}</b><div class="mut">${esc(d.toLocaleDateString([],{weekday:'long',year:'numeric',month:'long',day:'numeric'}))}</div></div></div>
