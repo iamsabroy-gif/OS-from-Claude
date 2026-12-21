@@ -57,7 +57,7 @@ addEventListener('keydown',e=>{
 function renderIcons(){
  const box=$('#icons');box.innerHTML='';
  visibleFiles().filter(f=>!f.folder).slice(0,7).forEach(f=>{const b=el('button','dicon');b.innerHTML=`<span class="ico" style="background:rgba(255,255,255,.92);color:var(--acc)">${SVG.doc}</span>`;b.append(el('span',null,f.name));b.title=f.name;
-  b.onclick=e=>{if(e.detail===0||innerWidth<900||e.detail>=2)openApp('editor',{fileId:f.id})};box.append(b)});
+  b.onclick=e=>{if(e.detail===0||innerWidth<900||settings.clickOpen==='single'||e.detail>=2)openApp('editor',{fileId:f.id})};box.append(b)});
 }
 function renderWidgets(){
  const t0=today();
@@ -154,7 +154,7 @@ addEventListener('keydown',e=>{
 
 async function pinHash(pin){const b=await crypto.subtle.digest('SHA-256',enc.encode('claude-os-pin:'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function drawLock(){if(!LOCK.on)return;const L=$('#lock'),d=new Date(),nm=(settings.name||'').trim()||'You';
- $('.lt',L).textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('.ld',L).textContent=d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
+ $('.lt',L).textContent=d.toLocaleTimeString([], tOpt({hour:'numeric',minute:'2-digit'}));$('.ld',L).textContent=d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
  $('.av',L).textContent=nm[0].toUpperCase();$('.av',L).style.background=/^#[0-9a-f]{6}$/i.test(settings.avatar)?settings.avatar:'var(--acc)';$('.ln',L).textContent=nm}
 function lockNow(){if(LOCK.on)return;LOCK.on=true;closeSpot();closeMenus();const L=$('#lock'),has=!!settings.pin;L.classList.add('on');drawLock();
  $('.lf',L).hidden=!has;$('.lu',L).hidden=has;$('.lm',L).textContent=has?'':'No PIN set. You can add one in Settings, Profile and lock.';
@@ -166,9 +166,9 @@ $('#lock .lf').onsubmit=async e=>{e.preventDefault();const i=$('#lock input');co
 let lastAct=Date.now();['pointerdown','keydown','wheel'].forEach(t=>addEventListener(t,()=>{if(!LOCK.on)lastAct=Date.now()},{passive:true,capture:true}));
 setInterval(()=>{if(!LOCK.on&&+settings.autolock>0&&Date.now()-lastAct>settings.autolock*60000)lockNow();if(!document.hidden)drawLock()},15000);
 const greet=()=>{const h=new Date().getHours(),n=(settings.name||'').trim();return n?`Good ${h<5?'evening':h<12?'morning':h<17?'afternoon':'evening'}, ${n}`:''};
-const tick=()=>{const d=new Date();$('#clock').textContent=d.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
- $('#wgt').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('#wgd').textContent=(greet()?greet()+' · ':'')+d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});drawLock()};
-tick();setInterval(()=>{if(!document.hidden)tick()},10000);
+const tick=()=>{const d=new Date();$('#clock').textContent=d.toLocaleString([], tOpt(settings.clockDate===false?{hour:'numeric',minute:'2-digit'}:{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
+ $('#wgt').textContent=d.toLocaleTimeString([], tOpt({hour:'numeric',minute:'2-digit',second:undefined}));$('#wgd').textContent=(greet()?greet()+' · ':'')+d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});drawLock()};
+let tickN=0;tick();setInterval(()=>{if(!document.hidden&&(settings.clockSecs||++tickN%10===0))tick()},1000);
 drawDesks();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();changed()}});
 
@@ -184,5 +184,7 @@ Object.assign(SVG,{
  rec:P('<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10.5l5-3v9l-5-3"/><circle cx="9.5" cy="12" r="2.2" fill="currentColor"/>'),
  dev:P('<path d="M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5"/><path d="M10 19l4-14"/>','stroke-width="2.3"'),
  access:P('<circle cx="12" cy="4.5" r="1.8" fill="currentColor"/><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5l-3 6M12 14.5l3 6"/>'),
+ mouse:P('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v6"/>'),
+ sun:P('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
  globe:P('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 3.8 5.4 3.8 8.5s-1.2 5.9-3.8 8.5c-2.6-2.6-3.8-5.4-3.8-8.5S9.4 6.1 12 3.5z"/>')
 });

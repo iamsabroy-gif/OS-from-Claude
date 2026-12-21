@@ -4,7 +4,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
  let cur=args.folder||'',view='files',armed=null,adding=false,drag=null;
  W.body.innerHTML=`<div class="setw" style="grid-template-columns:170px minmax(0,1fr)"><nav></nav><div class="fmain"><div class="tb"><button class="btn pri nf">New file</button><button class="btn nd">New folder</button><label class="btn up" style="display:inline-flex;align-items:center">Add files<input type="file" multiple hidden class="fi"></label><label class="btn up upd" style="display:inline-flex;align-items:center">Add folder<input type="file" multiple webkitdirectory hidden class="fdi"></label><input class="inp q" placeholder="Search" aria-label="Search files" style="flex:1;min-width:100px"></div><div class="tb crumb"></div><div class="flist scroll"></div></div></div>`;
  const nav=$('nav',W.body),box=$('.flist',W.body),q=$('.q',W.body),crumb=$('.crumb',W.body),main=$('.fmain',W.body);
- const fmt=t=>t?new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'System';
+ const fmt=t=>t?new Date(t).toLocaleString([], tOpt({month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:undefined})):'System';
  const fico=`<span class="ico" style="background-color:#2f7ae5">${SVG.folder}</span>`;
  const navBtn=(k,label,ic,bg)=>`<button data-k="${esc(k)}" class="${(view==='trash'?'trash':cur||'root')===k?'on':''}"><span class="ico" style="width:24px;height:24px;border-radius:7px;background-color:${bg}">${ic}</span>${esc(label)}</button>`;
  const draw=()=>{

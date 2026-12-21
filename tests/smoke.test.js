@@ -242,3 +242,134 @@ test('F6 moves between the front window, the dock and the top bar',async()=>{
   assert.equal(await page.evaluate(()=>!!document.activeElement.closest('#dock')),true,'window -> dock');
   assert.deepEqual(errors,[]);await page.close();
 });
+
+// ---------- Sheets: ranges, clipboard, fill, sort, Excel ----------
+const sheetCells=page=>page.evaluate(()=>{const s=[...__os.S.items.values()].filter(i=>i.type==='sheet').sort((a,b)=>(b.updated||0)-(a.updated||0))[0];return s?{...s.cells}:{}});
+async function typeCells(page,cells){
+  for(const [k,v] of Object.entries(cells)){await page.locator(`input[data-c="${k}"]`).click();await page.keyboard.type(v);await page.keyboard.press('Enter')}
+}
+
+test('Sheets: drag and Shift+click select a range with Sum, Average and Count',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>openApp('sheets'));await page.locator('.shn').click();
+  await typeCells(page,{A1:'1',A2:'2',A3:'3',B1:'4'});
+  const a1=page.locator('input[data-c="A1"]'),b3=page.locator('input[data-c="B3"]');
+  await a1.hover();await page.mouse.down();await b3.hover();await page.mouse.up();
+  assert.equal(await page.locator('.shg td.rg').count(),6,'drag selects A1:B3');
+  assert.match(await page.locator('.shs').textContent(),/Sum:? 10/);
+  assert.match(await page.locator('.shs').textContent(),/Count:? 4/);
+  await page.locator('input[data-c="A2"]').click();
+  await page.locator('input[data-c="A3"]').click({modifiers:['Shift']});
+  assert.equal(await page.locator('.shg td.rg').count(),2,'Shift+click extends from the active cell');
+  await page.keyboard.press('Shift+ArrowRight');
+  assert.equal(await page.locator('.shg td.rg').count(),4,'Shift+arrow extends');
+  await page.locator('.shg thead th',{hasText:/^B$/}).click();
+  assert.equal(await page.locator('.shg td.rg').count(),200,'column header selects the column');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('Sheets: copy and paste shift formulas, fill down, delete and sort a range',async()=>{
+  const {page,errors}=await boot();
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.evaluate(()=>openApp('sheets'));await page.locator('.shn').click();
+  await typeCells(page,{A1:'3',B1:'=A1*2',A2:'1',A3:'2'});
+  // Copy B1, paste into B2:B3: the formula follows its row.
+  await page.locator('input[data-c="B1"]').click();
+  await page.keyboard.press(ctrl+'+c');
+  await page.locator('input[data-c="B2"]').click();
+  await page.locator('input[data-c="B3"]').click({modifiers:['Shift']});
+  await page.keyboard.press(ctrl+'+v');
+  let c=await sheetCells(page);
+  assert.equal(c.B2,'=A2*2');assert.equal(c.B3,'=A3*2');
+  await page.keyboard.press(ctrl+'+z');
+  c=await sheetCells(page);assert.equal(c.B2,undefined,'paste is one undo step');
+  // Fill down does the same.
+  await page.locator('input[data-c="B1"]').click();
+  await page.locator('input[data-c="B3"]').click({modifiers:['Shift']});
+  await page.keyboard.press(ctrl+'+d');
+  c=await sheetCells(page);assert.equal(c.B3,'=A3*2');
+  // Sort A1:B3 from smallest to largest by the first column; formulas move with their row.
+  await page.locator('input[data-c="A1"]').click();
+  await page.locator('input[data-c="B3"]').click({modifiers:['Shift']});
+  await page.locator('input[data-c="A2"]').click({button:'right'});
+  await page.locator('#ctx button',{hasText:/Sort A/}).click();
+  c=await sheetCells(page);
+  assert.deepEqual([c.A1,c.A2,c.A3],['1','2','3']);
+  assert.equal(c.B3,'=A3*2');
+  assert.equal(await page.locator('input[data-c="B3"]').inputValue(),'6');
+  // Delete clears the range.
+  await page.locator('input[data-c="A1"]').click();
+  await page.locator('input[data-c="B2"]').click({modifiers:['Shift']});
+  await page.keyboard.press('Delete');
+  c=await sheetCells(page);
+  assert.equal(c.A1,undefined);assert.equal(c.B2,undefined);assert.equal(c.A3,'3');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('Sheets: opens an .xlsx workbook and writes one that reads back the same',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>openApp('sheets'));
+  await page.locator('.shi').setInputFiles(path.resolve(__dirname,'fixtures','budget.xlsx'));
+  await page.waitForFunction(()=>/Opened/.test(document.querySelector('.shs')?.textContent||''),null,{timeout:5000});
+  const note=await page.locator('.shs').textContent();
+  assert.match(note,/2 sheets/);
+  const r=await page.evaluate(async()=>{
+    const ss=[...__os.S.items.values()].filter(i=>i.type==='sheet'&&/^budget/.test(i.title));
+    const b=ss.find(s=>/Budget$/.test(s.title));
+    const back=await xlsxRead(await xlsxWrite([b]).arrayBuffer());
+    return {titles:ss.map(s=>s.title).sort(),cells:b.cells,back:back[0].cells};
+  });
+  assert.deepEqual(r.titles,['budget – Budget','budget – Notes']);
+  assert.equal(r.cells.A2,'Rent');assert.equal(r.cells.B5,'=SUM(B2:B4)');assert.equal(r.cells.C2,'2026-01-01');
+  assert.equal(r.cells.E2,'Café & "quotes" <tag>');
+  assert.deepEqual(r.back,r.cells,'write then read gives the same cells');
+  assert.equal(await page.locator('input[data-c="B5"]').inputValue(),'1770.5');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('windows resize from the left edge and the top-right corner',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>openApp('notes'));
+  const win=page.locator('.win.top');await page.waitForTimeout(600);
+  const b0=await win.boundingBox();
+  const w=await win.locator('.rz-w').boundingBox();
+  await page.mouse.move(w.x+3,w.y+w.height/2);await page.mouse.down();await page.mouse.move(w.x-97,w.y+w.height/2,{steps:4});await page.mouse.up();
+  const b1=await win.boundingBox();
+  assert.ok(Math.abs(b1.width-(b0.width+100))<=2,'left edge widens by 100: '+b0.width+' → '+b1.width);
+  assert.ok(Math.abs(b1.x+b1.width-(b0.x+b0.width))<=2,'right edge stays put');
+  const ne=await win.locator('.rz-ne').boundingBox();
+  await page.mouse.move(ne.x+7,ne.y+7);await page.mouse.down();await page.mouse.move(ne.x-1000,ne.y+1000,{steps:4});await page.mouse.up();
+  const b2=await win.boundingBox();
+  assert.ok(b2.width>=299&&b2.height>=199,'never smaller than the minimum size');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('Settings: Display, Mouse and Date and time pages work',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>openApp('set',{page:'display'}));
+  const set=page.locator('.win.top .set');
+  assert.match(await set.textContent(),/Brightness/);
+  await set.locator('button[data-set="bright"][data-v="70"]').click();
+  await set.locator('button[data-set="night"][data-v="true"]').click();
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#dimov')).display),'block');
+  assert.match(await page.evaluate(()=>document.querySelector('#dimov').style.backgroundColor),/rgb\(178\.5, 149\.8, 119\)|rgb\(179, 150, 119\)/);
+  await set.locator('button[data-set="bright"][data-v="100"]').click();
+  await set.locator('button[data-set="night"][data-v="false"]').click();
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#dimov')).display),'none');
+  await page.locator('.win.top nav button[data-p="mouse"]').click();
+  await set.locator('button[data-set="cursor"][data-v="large"]').click();
+  assert.ok(await page.evaluate(()=>document.documentElement.classList.contains('bigcur')));
+  await set.locator('button[data-set="clickOpen"][data-v="single"]').click();
+  await page.locator('.win.top nav button[data-p="datetime"]').click();
+  await set.locator('button[data-set="clock24"][data-v="24"]').click();
+  await set.locator('button[data-set="clockDate"][data-v="false"]').click();
+  assert.match(await page.locator('#clock').textContent(),/^\d{2}:\d{2}$/);
+  await page.locator('.win.top nav button[data-p="keys"]').click();
+  assert.match(await set.textContent(),/Show this list of shortcuts/);
+  assert.deepEqual(errors,[]);
+  await page.close();
+});

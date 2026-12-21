@@ -53,13 +53,15 @@ const WALLS={
  Aurora:{sky1:'#06202a',sky2:'#1e6b5c',sun:'#d8fff0',h1:'#1d4a4a',h2:'#123236',h3:'#081a1e',stars:1}
 };
 const ACCENTS=['#e0673a','#d6416b','#2f7ae5','#1f9d6e','#8a5cf6','#c88a12'];
-const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true};
+const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true};
 const LOCK={on:false,checked:false};
 const lowPower=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760);
 const WALL_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const wallData=()=>{const im=S.items.get('wallpaper');return im&&WALL_RE.test(im.data||'')?im.data:''};
 let wallKey='';
 function applyWall(){const im=S.items.get('wallpaper'),k=settings.wall+':'+(im?.updated||0);if(k===wallKey)return;wallKey=k;const d=settings.wall==='Custom'?wallData():'';$('#wall').classList.toggle('img',!!d);$('#wall').style.backgroundImage=d?`url("${d}")`:''}
+// Clock options from Settings › Date and time: 12/24-hour and seconds.
+function tOpt(o={}){const r={...o};const c=String(settings.clock24);if(c==='24')r.hour12=false;else if(c==='12')r.hour12=true;if(settings.clockSecs&&r.minute&&!('second' in r))r.second='2-digit';return r}
 function applySettings(){
  const w=WALLS[settings.wall]||WALLS.Dusk,r=document.documentElement.style;
  for(const k in w)r.setProperty('--'+k,w[k]);
@@ -112,7 +114,7 @@ const SHORTCUTS=[
   ['Enter','Send to Claude (Shift + Enter for a new line)'],
   ['Ctrl/Cmd + Enter','Run code in Code'],
   ['Up / Down','Command history in Terminal']]]];
-const SHORTCUT_TIPS=['On a Mac, Alt is the Option key.','Drag a title bar to an edge to snap. Double-click it to maximize.','Right-click the desktop or a dock icon for a menu.'];
+const SHORTCUT_TIPS=['On a Mac, Alt is the Option key.','Drag a title bar to an edge to snap. Double-click it to maximize. Drag any edge or corner to resize.','Right-click the desktop or a dock icon for a menu.'];
 function shortcutsText(){const w=Math.max(...SHORTCUTS.flatMap(([,l])=>l.map(([k])=>k.length)))+2;
  return 'Keyboard shortcuts\n'+SHORTCUTS.map(([g,l])=>'\n'+g+'\n'+l.map(([k,d])=>k.padEnd(w)+d).join('\n')).join('\n')+'\n\n'+SHORTCUT_TIPS.join('\n')}
 const SYSFILES=[
@@ -312,15 +314,29 @@ function openApp(id,args={}){
   const sx=e.clientX-win.offsetLeft,sy=e.clientY-win.offsetTop;hd.setPointerCapture(e.pointerId);let zone=null;
   hd.onpointermove=m=>{
    win.style.left=Math.max(-win.offsetWidth+80,Math.min(m.clientX-sx,innerWidth-80))+'px';win.style.top=Math.max(0,Math.min(m.clientY-sy,innerHeight-120))+'px';
-   const ed=m.clientX<10?'l':m.clientX>innerWidth-10?'r':'';zone=ed?(m.clientY<innerHeight*.22?'t'+ed:m.clientY>innerHeight*.72?'b'+ed:ed):m.clientY<40?'t':null;
+   const ed=settings.snapDrag===false?'':m.clientX<10?'l':m.clientX>innerWidth-10?'r':'';zone=ed?(m.clientY<innerHeight*.22?'t'+ed:m.clientY>innerHeight*.72?'b'+ed:ed):m.clientY<40&&settings.snapDrag!==false?'t':null;
    if(zone){const b=snapRect(zone);Object.assign(snapEl.style,{display:'block',top:b.top+2+'px',height:b.height-4+'px',left:b.left+2+'px',width:b.width-4+'px'})}else snapEl.style.display='none';
   };
   hd.onpointerup=()=>{hd.onpointermove=null;snapEl.style.display='none';if(zone)snapWin(W,zone)};
  };
+ addResize(W);
  app.render(W,args);
  focus(W);renderDock();
  return W;
 }
+// Resize from any edge or corner, like a desktop OS. Handles sit inside the window's edge.
+function addResize(W){const win=W.el;
+ for(const d of ['n','s','e','w','ne','nw','se','sw']){const h=el('div','rz rz-'+d);h.setAttribute('aria-hidden','true');win.append(h);
+  h.onpointerdown=e=>{if(e.button||innerWidth<=700||win.classList.contains('max'))return;e.preventDefault();e.stopPropagation();focus(W);h.setPointerCapture(e.pointerId);
+   const cs=getComputedStyle(win),mw=parseFloat(cs.minWidth)||300,mh=parseFloat(cs.minHeight)||200,WA=workArea();
+   const x0=e.clientX,y0=e.clientY,l0=win.offsetLeft,t0=win.offsetTop,w0=win.offsetWidth,h0=win.offsetHeight;win.classList.add('rzing');
+   h.onpointermove=m=>{const dx=m.clientX-x0,dy=m.clientY-y0;let l=l0,t=t0,w=w0,hh=h0;
+    if(d.includes('e'))w=Math.max(mw,Math.min(w0+dx,innerWidth-l0));
+    if(d.includes('s'))hh=Math.max(mh,Math.min(h0+dy,WA.h-t0));
+    if(d.includes('w')){w=Math.max(mw,w0-dx);l=l0+w0-w;if(l<0){w+=l;l=0}}
+    if(d.includes('n')){hh=Math.max(mh,h0-dy);t=t0+h0-hh;if(t<0){hh+=t;t=0}}
+    Object.assign(win.style,{left:l+'px',top:t+'px',width:w+'px',height:hh+'px'})};
+   h.onpointerup=h.onpointercancel=()=>{h.onpointermove=null;win.classList.remove('rzing');dispatchEvent(new Event('resize'))}}}}
 function snapRect(z){const WA=workArea(),H=WA.h,X=WA.x,half=WA.w/2,hh=(H-4)/2;if(z==='t')return {top:4,left:X+4,width:WA.w-8,height:H-8};
  const r=z.endsWith('r'),q=z.length===2;return {top:q&&z[0]==='b'?4+hh:4,left:X+(r?half+2:4),width:half-6,height:q?hh-4:H-8}}
 function snapWin(W,zone){const win=W.el;win.classList.remove('min');if(zone==='t'){win.classList.add('max');focus(W);return}

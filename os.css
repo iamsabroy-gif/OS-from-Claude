@@ -63,12 +63,18 @@ h1,h2,h3,h4{line-height:1.1}
 .ico svg{width:56%;height:56%}
 #wins{position:fixed;inset:34px 0 0 0;pointer-events:none;z-index:10}
 #snap{position:absolute;border-radius:14px;background:color-mix(in srgb,var(--acc) 22%,transparent);border:2px solid var(--acc);display:none;transition:all .12s}
-.win{position:absolute;display:flex;flex-direction:column;background:var(--win);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);overflow:hidden;pointer-events:auto;min-width:300px;min-height:200px;resize:both;animation:pop .18s cubic-bezier(.2,.9,.3,1.2)}
+.win{position:absolute;display:flex;flex-direction:column;background:var(--win);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);overflow:hidden;pointer-events:auto;min-width:300px;min-height:200px;animation:pop .18s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes pop{from{transform:scale(.94) translateY(10px);opacity:0}}
 .win.closing{animation:shut .14s ease-in forwards}
 @keyframes shut{to{transform:scale(.94);opacity:0}}
 .win.max{inset:0 0 82px 0!important;width:auto!important;height:auto!important;border-radius:0;resize:none}
 .win.min{display:none}
+.rz{position:absolute;z-index:6;touch-action:none}
+.rz-n,.rz-s{left:10px;right:10px;height:6px;cursor:ns-resize}.rz-n{top:0}.rz-s{bottom:0}
+.rz-e,.rz-w{top:10px;bottom:10px;width:6px;cursor:ew-resize}.rz-e{right:0}.rz-w{left:0}
+.rz-ne,.rz-nw,.rz-se,.rz-sw{width:14px;height:14px}.rz-ne{top:0;right:0;cursor:nesw-resize}.rz-sw{bottom:0;left:0;cursor:nesw-resize}.rz-nw{top:0;left:0;cursor:nwse-resize}.rz-se{bottom:0;right:0;cursor:nwse-resize}
+.win.max .rz{display:none}.win.rzing{user-select:none;transition:none}
+@media (max-width:700px){.rz{display:none}}
 .win:not(.top){box-shadow:0 14px 40px rgba(0,0,0,.18)}
 .win>header{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-bottom:1px solid var(--line);cursor:grab;user-select:none;touch-action:none;flex:none}
 .win>header h2{font-size:14px;font-weight:600;margin:0;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:52px}
@@ -452,6 +458,10 @@ html.hc .btn.pri{outline:2px solid var(--ink)}
 .shg input{width:104px;border:0;background:transparent;padding:4px 6px;font:inherit;outline:none;min-height:28px}
 .shg input.num{text-align:right;font-variant-numeric:tabular-nums}.shg input.err{color:#d6416b}
 .shg td.on{outline:2px solid var(--acc);outline-offset:-2px}
+.shg td{cursor:cell}
+.shg td.rg{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.shg thead th,.shg tbody th{cursor:pointer;user-select:none}
+.shg thead th:hover,.shg tbody th:hover{color:var(--ink)}
 .games{flex:1;display:flex;flex-direction:column;overflow:hidden}.gbody{flex:1;overflow:auto;display:flex}
 .chess{display:flex;gap:16px;padding:14px;flex-wrap:wrap;flex:1;align-items:flex-start;justify-content:center}
 .cboard{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:min(440px,100%);aspect-ratio:1;border-radius:8px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.2)}
@@ -559,3 +569,11 @@ html.lite .win,html.lite #dock,html.lite .panel{box-shadow:0 6px 24px rgba(0,0,0
 #keys kbd{display:inline-block;font:600 12.5px/1 'JetBrains Mono',ui-monospace,monospace;padding:4px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--win2)}
 #keys dd{margin:0;font-size:14px}
 #keys .ktip{font-size:13px;margin:6px 0 0}
+
+/* Settings: key/value lists, Display overlay, large pointer */
+.set dl.kv{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:8px 18px;margin:10px 0 6px;font-size:14px}.set dl.kv dt{color:var(--mut)}.set dl.kv dd{margin:0}
+.set dl.kv kbd{font:600 12.5px ui-monospace,monospace;background:var(--win2);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--ink);white-space:nowrap}
+#dimov{position:fixed;inset:0;pointer-events:none;z-index:2147483000;background:#fff;mix-blend-mode:multiply;transition:background-color .3s}
+html:not(.dimon) #dimov{display:none}
+html.bigcur,html.bigcur *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M3 2l0 24 6.5-6.2 4.2 9.6 4-1.8-4.2-9.4 9-.4z' fill='%23000' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2,auto}
+html.bigcur input,html.bigcur textarea,html.bigcur [contenteditable]{cursor:text}

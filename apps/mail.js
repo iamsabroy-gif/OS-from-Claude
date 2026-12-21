@@ -3,7 +3,7 @@
 // ---------- Gmail ----------
 var MAIL={threads:[],q:'in:inbox',unread:0,loaded:false,busy:false,err:'',at:0};
 const mailFrom=m=>{const a=(m?.addressDisplayNames||[]).find(x=>x?.emailAddress===m?.sender);return String(a?.displayName||m?.sender||'')};
-const mailDate=s=>{const d=new Date(s);if(isNaN(d))return '';return ymd(d)===today()?d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([], {month:'short',day:'numeric'})};
+const mailDate=s=>{const d=new Date(s);if(isNaN(d))return '';return ymd(d)===today()?d.toLocaleTimeString([], tOpt({hour:'numeric',minute:'2-digit',second:undefined})):d.toLocaleDateString([], {month:'short',day:'numeric'})};
 async function mailList(q,n=25){const d=mcData(await mc('Gmail','search_threads',{query:q||'in:inbox',pageSize:n,view:'THREAD_VIEW_SUMMARY'}));
  return (Array.isArray(d.threads)?d.threads:[]).map(t=>{const ms=Array.isArray(t.messages)?t.messages:[];const m=ms[ms.length-1]||{};return {id:String(t.id),count:t.messageCount||ms.length||1,subject:deEnt(m.subject||'(no subject)'),from:mailFrom(m),snippet:deEnt(m.snippet||''),date:m.date||'',unread:(m.labelIds||[]).includes('UNREAD'),url:okUrl(t.viewUrl)}})}
 async function mailThread(id){const d=mcData(await mc('Gmail','get_thread',{threadId:id,messageFormat:'PLAIN_TEXT'}));const th=d.thread||d;
