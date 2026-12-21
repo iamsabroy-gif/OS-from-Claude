@@ -108,6 +108,8 @@ Esc                      Close the launcher or a menu
 Enter                    Send to Claude (Shift+Enter for a new line)
 Up / Down                Command history in Terminal
 Ctrl/Cmd + Enter         Run code in Code
+Ctrl/Cmd + Z             Undo in Paint, Sheets, Files, Docs and text boxes
+Ctrl/Cmd + Shift + Z     Redo (Ctrl + Y also works)
 
 On a Mac, Alt is the Option key.
 Drag a title bar to an edge to snap. Double-click it to maximize.
@@ -200,6 +202,14 @@ async function initStorage(){
 }
 
 const notes=[];
+// Undo/redo: each app keeps its own history. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes, in the focused window.
+function undoStack(limit=50){const u=[],r=[];return {
+ push(x){u.push(x);if(u.length>limit)u.shift();r.length=0},
+ undo(cur){if(!u.length)return null;r.push(cur);return u.pop()},
+ redo(cur){if(!r.length)return null;u.push(cur);return r.pop()},
+ clear(){u.length=r.length=0},
+ get canUndo(){return u.length>0},get canRedo(){return r.length>0}}}
+const isTextField=n=>!!n&&(n.isContentEditable||n.tagName==='TEXTAREA'||(n.tagName==='INPUT'&&!/^(range|checkbox|radio|button|submit|file|color)$/.test(n.type)));
 function toast(text,app=APPS.claude,title,act){
  notes.unshift({text,app,title:title||app.name,at:new Date(),act,go:act?.go||''});if(notes.length>40)notes.pop();
  if(!$('#np').classList.contains('on')){unseen++;bellUI()}drawNotes();notesSave();
@@ -571,6 +581,16 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
    ds.map(d=>{const n=all('file').filter(f=>f.folder===d.id&&!f.trashed).length;return `<tr class="f fold" data-fold="${esc(d.id)}"><td><span class="fn">${fico}${esc(d.name)}</span></td><td class="mut">${n} file${n===1?'':'s'}</td><td style="text-align:right"><button class="btn deld">${armed===d.id?(n?'Trash folder and files?':'Delete?'):'Delete'}</button></td></tr>`}).join('')+
    fs.map(f=>`<tr class="f" draggable="${f.system?'false':'true'}" data-id="${esc(f.id)}"><td><span class="fn">${SVG.doc}${esc(f.name)}</span>${ql&&f.folder?`<small class="mut">in ${esc(folderName(f.folder))}</small>`:''}</td><td class="mut">${esc(fmt(f.updated))}</td><td style="text-align:right;white-space:nowrap">${f.system?'':`<select class="btn mv" aria-label="Move ${esc(f.name)}">${opts}</select> `}<button class="btn del">${armed===f.id?'Delete?':'Delete'}</button></td></tr>`).join('')+'</tbody></table>';
  };
+ const U=[],R=[],nm=id=>S.items.get(id)?.name||'item';
+ // Run a change and remember the items it touches so it can be undone. System files are only hidden, so undo un-hides them.
+ const act=(label,ids,fn)=>{const before=ids.map(i=>S.items.get(i)).filter(x=>x&&!x.system).map(x=>({...x})),hid=ids.filter(i=>S.items.get(i)?.system);
+  fn();U.push({label,before,hid,fn});if(U.length>50)U.shift();R.length=0;toast(label,APPS.files,null,{label:'Undo',fn:()=>undoF()})};
+ const undoF=()=>{const o=U.pop();if(!o)return false;if(o.hid.length){settings.hidden=settings.hidden.filter(i=>!o.hid.includes(i));saveSettings()}
+  o.before.forEach(x=>put({...x}));R.push(o);changed();return true};
+ const redoF=()=>{const o=R.pop();if(!o)return false;o.fn();U.push(o);return true};
+ const del=k=>{const d=S.items.get(k);if(d?.type==='folder'){const ids=all('file').filter(f=>f.folder===k).map(f=>f.id);act(`Deleted folder ${d.name}`,[k,...ids],()=>remove(k))}else act(`Moved ${nm(k)} to Trash`,[k],()=>remove(k))};
+ const move=(f,to)=>{if((f.folder||'')===to)return;act(`Moved ${f.name} to ${to?folderName(to):'All files'}`,[f.id],()=>{const x=S.items.get(f.id);if(x)put({...x,folder:to})})};
+ W.undo=a=>isTextField(a)?false:undoF();W.redo=a=>isTextField(a)?false:redoF();
  const go=k=>{armed=null;adding=false;q.value='';if(k==='trash')view='trash';else{view='files';cur=k==='root'?'':k}draw()};
  nav.onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.k)};
  crumb.onclick=e=>{if(e.target.closest('.home'))go('root');if(e.target.closest('.cx')){adding=false;draw()}
@@ -579,13 +599,13 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
  box.onclick=e=>{
   const r=e.target.closest('tr');if(!r||e.target.closest('select'))return;
   const id=r.dataset.id,fd=r.dataset.fold;
-  if(e.target.closest('.rs')){restore(id);return}
+  if(e.target.closest('.rs')){act(`Restored ${nm(id)}`,[id],()=>restore(id));return}
   if(e.target.closest('.kill')){if(armed!==id){armed=id;draw();return}armed=null;remove(id,true);return}
-  if(e.target.closest('.del,.deld')){const k=id||fd;if(armed!==k){armed=k;draw();return}armed=null;remove(k);return}
+  if(e.target.closest('.del,.deld')){const k=id||fd;if(armed!==k){armed=k;draw();return}armed=null;del(k);return}
   if(fd)return go(fd);
   if(id&&view!=='trash')openApp('editor',{fileId:id});
  };
- box.onchange=e=>{const m=e.target.closest('.mv');if(!m||!m.value)return;const f=S.items.get(m.closest('tr').dataset.id);if(f)put({...f,folder:m.value==='/'?'':m.value})};
+ box.onchange=e=>{const m=e.target.closest('.mv');if(!m||!m.value)return;const f=S.items.get(m.closest('tr').dataset.id);if(f)move(f,m.value==='/'?'':m.value)};
  $('.nf',W.body).onclick=()=>newFile(cur);
  $('.nd',W.body).onclick=()=>{adding=true;draw()};
  const importFiles=async list=>{let n=0;for(const file of list){
@@ -604,7 +624,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   else if(!drag&&e.dataTransfer.types.includes('Files')){e.preventDefault();main.classList.add('drag')}});
  W.body.addEventListener('dragleave',e=>{if(!W.body.contains(e.relatedTarget))main.classList.remove('drag')});
  W.body.addEventListener('drop',e=>{main.classList.remove('drag');const t=target(e);
-  if(drag){e.preventDefault();const f=S.items.get(drag);if(f&&t){if(t.dataset.k==='trash')remove(f.id);else put({...f,folder:t.dataset.fold||(t.dataset.k==='root'?'':t.dataset.k)})}drag=null;return}
+  if(drag){e.preventDefault();const f=S.items.get(drag);if(f&&t){if(t.dataset.k==='trash')del(f.id);else move(f,t.dataset.fold||(t.dataset.k==='root'?'':t.dataset.k))}drag=null;return}
   if(e.dataTransfer.files?.length){e.preventDefault();const dest=view==='trash'?'':cur;entriesFrom(e.dataTransfer).then(l=>importEntries(l,dest))}});
  W.onArgs=a=>{if(a?.folder)go(a.folder)};
  q.oninput=draw;on(W,draw);draw();
@@ -741,11 +761,13 @@ APPS.clock={id:'clock',name:'Clock',icon:'clock',bg:'#2b2926',w:440,h:580,render
 let paintState=null;
 APPS.paint={id:'paint',name:'Paint',icon:'paint',bg:'#8a5cf6',w:720,h:540,render(W){
  const COLS=['#1c1b19','#e04a3a','#e0673a','#f5bd3f','#1f9d6e','#2f7ae5','#8a5cf6','#d6416b','#ffffff'];
- W.body.innerHTML=`<div class="tb"><div class="cols" style="display:flex;gap:6px;flex-wrap:wrap">${COLS.map((c,i)=>`<button class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div><input type="range" min="2" max="40" value="6" class="sz" aria-label="Brush size" style="width:90px;accent-color:var(--acc)"><button class="btn un">Undo</button><button class="btn cl">Clear</button><button class="btn pri ak">✦ What is it?</button></div><div class="paint"><canvas></canvas></div><div class="tb mut ans" style="border:0;border-top:1px solid var(--line);font-size:14px;min-height:40px">Draw something, then ask Claude what it is.</div>`;
- const wrap=$('.paint',W.body),cv=$('canvas',W.body),cx=cv.getContext('2d');let col=COLS[0],undo=[],sized=false;
- const fit=()=>{const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return;const prev=sized?cv.toDataURL():paintState;const d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,r.width,r.height);sized=true;undo=[];if(prev){const i=new Image();i.onload=()=>cx.drawImage(i,0,0,i.width/d,i.height/d);i.src=prev}};
+ W.body.innerHTML=`<div class="tb"><div class="cols" style="display:flex;gap:6px;flex-wrap:wrap">${COLS.map((c,i)=>`<button class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div><input type="range" min="2" max="40" value="6" class="sz" aria-label="Brush size" style="width:90px;accent-color:var(--acc)"><button class="btn un" title="Undo (Ctrl+Z)" disabled>Undo</button><button class="btn rd" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button><button class="btn cl">Clear</button><button class="btn pri ak">✦ What is it?</button></div><div class="paint"><canvas></canvas></div><div class="tb mut ans" style="border:0;border-top:1px solid var(--line);font-size:14px;min-height:40px">Draw something, then ask Claude what it is.</div>`;
+ const wrap=$('.paint',W.body),cv=$('canvas',W.body),cx=cv.getContext('2d');let col=COLS[0],sized=false;const hist=undoStack(25);
+ const fit=()=>{const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return;const prev=sized?cv.toDataURL():paintState;const d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,r.width,r.height);sized=true;hist.clear();btns();if(prev){const i=new Image();i.onload=()=>cx.drawImage(i,0,0,i.width/d,i.height/d);i.src=prev}};
  const ro=new ResizeObserver(fit);ro.observe(wrap);
- const snap=()=>{undo.push(cx.getImageData(0,0,cv.width,cv.height));if(undo.length>25)undo.shift()};
+ const grab=()=>cx.getImageData(0,0,cv.width,cv.height);
+ const btns=()=>{$('.un',W.body).disabled=!hist.canUndo;$('.rd',W.body).disabled=!hist.canRedo};
+ const snap=()=>{hist.push(grab());btns()};
  const keep=()=>{try{paintState=cv.toDataURL('image/png')}catch(e){}};
  let last=null;
  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
@@ -754,7 +776,9 @@ APPS.paint={id:'paint',name:'Paint',icon:'paint',bg:'#8a5cf6',w:720,h:540,render
  cv.onpointermove=e=>{if(last)line(e)};
  cv.onpointerup=cv.onpointercancel=()=>{if(last){last=null;keep()}};
  $('.cols',W.body).onclick=e=>{const b=e.target.closest('button');if(!b)return;col=b.dataset.c;$$('.sw',W.body).forEach(x=>x.classList.toggle('on',x===b))};
- $('.un',W.body).onclick=()=>{const u=undo.pop();if(u){cx.putImageData(u,0,0);keep()}};
+ const step=redo=>{const x=redo?hist.redo(grab()):hist.undo(grab());if(x){cx.putImageData(x,0,0);keep()}btns();return !!x};
+ $('.un',W.body).onclick=()=>step(false);$('.rd',W.body).onclick=()=>step(true);
+ W.undo=a=>isTextField(a)?false:(step(false),true);W.redo=a=>isTextField(a)?false:(step(true),true);
  $('.cl',W.body).onclick=()=>{snap();cx.save();cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.restore();paintState=null};
  $('.ak',W.body).onclick=async e=>{const b=e.currentTarget,ans=$('.ans',W.body);b.disabled=true;ans.textContent='Claude is looking…';
   try{const s=await getSample();const lim=await s.limits?.();if(lim&&!lim.images)throw {message:'Claude cannot look at pictures in this view.'};
@@ -786,7 +810,7 @@ return 'done';</textarea><pre aria-live="polite">Press Run, or Ctrl/Cmd+Enter.</
  W.ctx=()=>`${lang==='py'?'Python':'JavaScript'} code in the Code app:\n${ta.value.slice(0,3000)}`;
  const run=async()=>{out.textContent=lang==='py'&&!PY.w?'Starting Python…':'Running…';const r=lang==='py'?await runPy(ta.value):await runJS(ta.value,5000);out.textContent=r.out||'';if(r.err)out.append(el('span','er',(r.out?'\n':'')+r.err));if(!r.out&&!r.err)out.textContent='(no output)'};
  $('.run',W.body).onclick=run;
- ta.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();run()}if(e.key==='Tab'){e.preventDefault();ta.setRangeText('  ',ta.selectionStart,ta.selectionEnd,'end')}};
+ ta.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();run()}if(e.key==='Tab'){e.preventDefault();(document.execCommand('insertText',false,'  ')||ta.setRangeText('  ',ta.selectionStart,ta.selectionEnd,'end'))}};
  $('form',W.body).onsubmit=async e=>{e.preventDefault();const q=$('.q',W.body).value.trim();if(!q)return;const b=$('.gen',W.body);b.disabled=true;out.textContent='Claude is writing…';
   try{const s=await getSample();const r=await s(lang==='py'?`Write Python 3 for this request: ${q}\nIt runs in Pyodide with no network and no files; numpy and pandas can be imported. Print with print().`:`Write JavaScript for this request: ${q}\nIt runs inside an async function body in a Web Worker with no DOM and no network. Print with console.log; you may return a value. Answer with only the code, no fences, no explanation.\n\nCurrent code for context:\n${ta.value.slice(0,4000)}`,{modelTier:settings.tier});
    ta.value=r.text.replace(/^```\w*\n?|```\s*$/g,'').trim();await run()}
@@ -1284,7 +1308,7 @@ addEventListener('keydown',e=>{
 
 function renderIcons(){
  const box=$('#icons');box.innerHTML='';
- visibleFiles().filter(f=>!f.folder).slice(0,7).forEach(f=>{const b=el('button','dicon');b.innerHTML=`<span class="ico" style="background:rgba(255,255,255,.92);color:var(--acc)">${SVG.doc}</span>`;b.append(el('span',null,f.name));
+ visibleFiles().filter(f=>!f.folder).slice(0,7).forEach(f=>{const b=el('button','dicon');b.innerHTML=`<span class="ico" style="background:rgba(255,255,255,.92);color:var(--acc)">${SVG.doc}</span>`;b.append(el('span',null,f.name));b.title=f.name;
   b.onclick=e=>{if(e.detail===0||innerWidth<900||e.detail>=2)openApp('editor',{fileId:f.id})};box.append(b)});
 }
 function renderWidgets(){
@@ -1342,6 +1366,12 @@ $('#diskb').onclick=()=>openApp('set',{page:'storage'});$('#store').onclick=()=>
 $('#logo').onclick=openSpot;$('#search').onclick=openSpot;$('#clock').onclick=()=>openApp('cal');
 addEventListener('keyup',e=>{if(SW.on&&(e.key==='Alt'||!e.altKey))swClose(true)});
 addEventListener('blur',()=>{if(SW.on)swClose(false)});
+addEventListener('keydown',e=>{
+ if(LOCK.on||!(e.ctrlKey||e.metaKey)||e.altKey||e.isComposing)return;
+ const k=e.key.toLowerCase(),redo=(k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey&&!e.metaKey);if(k!=='z'&&!redo)return;
+ const W=WM.top,a=document.activeElement;if(!W||(a&&a!==document.body&&!W.el.contains(a)))return;
+ const f=redo?W.redo:W.undo;if(f&&f(a)===true)e.preventDefault();
+});
 addEventListener('keydown',e=>{
  if(LOCK.on)return;
  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.code==='Backquote'){e.preventDefault();swOpen(e.shiftKey?-1:1);return}
@@ -1643,7 +1673,14 @@ APPS.docs={id:'docs',name:'Docs',icon:'docs',bg:'#2f7ae5',w:900,h:640,render(W,a
  $('.dfb',B).onchange=e=>{const v=e.target.value;e.target.value='p';ed.focus();document.execCommand('formatBlock',false,v==='p'?'P':v.toUpperCase());later()};
  const selIn=()=>{const s=getSelection();if(!s.rangeCount)return null;const r=s.getRangeAt(0);return !r.collapsed&&ed.contains(r.commonAncestorContainer)?r.cloneRange():null};
  ed.addEventListener('keyup',()=>{range=selIn()});ed.addEventListener('mouseup',()=>{range=selIn()});
- const insertMd=(md,how)=>{const html=mdRender(md);if(how==='replaceSel'&&range){const tpl=document.createElement('template');tpl.innerHTML=html;range.deleteContents();range.insertNode(tpl.content);range=null}else if(how==='all')ed.innerHTML=html;else ed.insertAdjacentHTML('beforeend',html);save()};
+ const insertMd=(md,how)=>{const html=mdRender(md);
+  // Insert through the editing commands so Claude's change is one Ctrl+Z step; fall back to direct DOM edits if the browser refuses.
+  const sel=getSelection(),r=document.createRange();
+  if(how==='replaceSel'&&range)r.setStart(range.startContainer,range.startOffset),r.setEnd(range.endContainer,range.endOffset);
+  else if(how==='all')r.selectNodeContents(ed);else{r.selectNodeContents(ed);r.collapse(false)}
+  ed.focus();sel.removeAllRanges();sel.addRange(r);
+  if(!document.execCommand('insertHTML',false,html)){if(how==='replaceSel'&&range){const tpl=document.createElement('template');tpl.innerHTML=html;range.deleteContents();range.insertNode(tpl.content)}else if(how==='all')ed.innerHTML=html;else ed.insertAdjacentHTML('beforeend',html)}
+  range=null;save()};
  const run=async(act,extra)=>{if(busy||!cur)return;const sel=range?.toString().trim()?range:null;const src=sel?sel.toString():htmlToMd(ed);if(!src.trim()&&act!=='draft'){st.textContent='Write something first, or pick Write a draft.';return}
   busy=true;st.textContent='Claude is writing…';$('.dai',B).disabled=true;
   try{const s=await getSample();const lang=LANG_NAME[settings.lang]||'English';
@@ -1717,17 +1754,23 @@ function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.lengt
 function newSheet(title,rows){const cells={};(rows||[]).slice(0,SH_ROWS).forEach((r,ri)=>(Array.isArray(r)?r:[]).slice(0,SH_COLS).forEach((v,ci)=>{if(v!==''&&v!=null)cells[colName(ci)+(ri+1)]=String(v).slice(0,500)}));return put({id:newId('h'),type:'sheet',title:String(title||'Untitled sheet').slice(0,120),cells})}
 APPS.sheets={id:'sheets',name:'Sheets',icon:'sheets',bg:'#1f9d6e',w:940,h:620,render(W,args){
  let cur=args.sheetId||null,sel='A1',t=null,busy=false,armed=false,pend={};
- W.body.innerHTML=`<div class="sheets"><div class="tb"><select class="btn shp" aria-label="Sheet"></select><button class="btn shn">New sheet</button><input class="inp sht" aria-label="Sheet name" style="width:180px"><span style="flex:1"></span><label class="btn" style="cursor:pointer">Import CSV<input type="file" accept=".csv,text/csv" class="shi" hidden></label><button class="btn histb">History</button><button class="btn she">Download CSV</button><button class="btn shd">Delete</button></div>
+ W.body.innerHTML=`<div class="sheets"><div class="tb"><select class="btn shp" aria-label="Sheet"></select><button class="btn shn">New sheet</button><input class="inp sht" aria-label="Sheet name" style="width:180px"><button class="btn shu" title="Undo (Ctrl+Z)" disabled>Undo</button><button class="btn shr" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button><span style="flex:1"></span><label class="btn" style="cursor:pointer">Import CSV<input type="file" accept=".csv,text/csv" class="shi" hidden></label><button class="btn histb">History</button><button class="btn she">Download CSV</button><button class="btn shd">Delete</button></div>
   <div class="tb"><b class="shc" style="min-width:42px;text-align:center">A1</b><input class="inp shf" aria-label="Cell contents" placeholder="Type a value or a formula like =SUM(B2:B9)" style="flex:1;font-family:ui-monospace,monospace"></div>
   <form class="tb sha"><input class="inp" style="flex:1" aria-label="Ask Claude about this sheet" placeholder="✦ Ask Claude: “total column B in B12”, “add a 10% tax column”, “make a monthly budget”"><button class="btn pri">Ask</button></form><div class="mut shs" aria-live="polite" style="padding:0 12px;font-size:13px;min-height:18px"></div>
   <div class="shw"><table class="shg" role="grid" aria-label="Spreadsheet"><thead><tr><th></th>${Array.from({length:SH_COLS},(_,i)=>`<th scope="col">${colName(i)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:SH_ROWS},(_,r)=>`<tr><th scope="row">${r+1}</th>${Array.from({length:SH_COLS},(_,c)=>`<td><input data-c="${colName(c)}${r+1}" aria-label="${colName(c)}${r+1}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
  const B=W.body,fx=$('.shf',B),st=$('.shs',B),grid=$('.shg',B);
  const sh=()=>S.items.get(cur);
- const commit=(ref,v)=>{const s=sh();if(!s)return;const cells={...(s.cells||{})};v=String(v??'').slice(0,2000);if(v==='')delete cells[ref];else cells[ref]=v;if((s.cells||{})[ref]===cells[ref])return;put({...s,cells});};
+ const H=new Map(),hist=()=>{if(!H.has(cur))H.set(cur,undoStack(100));return H.get(cur)};
+ const ubtn=()=>{$('.shu',B).disabled=!hist().canUndo;$('.shr',B).disabled=!hist().canRedo};
+ const setCells=(s,cells)=>{hist().push(s.cells||{});put({...s,cells});ubtn()};
+ const commit=(ref,v)=>{const s=sh();if(!s)return;const cells={...(s.cells||{})};v=String(v??'').slice(0,2000);if(v==='')delete cells[ref];else cells[ref]=v;if((s.cells||{})[ref]===cells[ref])return;setCells(s,cells);};
+ const step=redo=>{const s=sh();if(!s)return false;const x=redo?hist().redo(s.cells||{}):hist().undo(s.cells||{});if(x){put({...s,cells:x});paint();const a=document.activeElement;if(a?.dataset?.c)a.value=x[a.dataset.c]??'';fx.value=x[sel]??'';st.textContent=redo?'Redone.':'Undone.'}ubtn();return !!x};
+ const key=redo=>a=>{if(a?.dataset?.c&&B.contains(a)){if(a.value!==(sh()?.cells?.[a.dataset.c]??''))return false}else if(isTextField(a))return false;step(redo);return true};
+ W.undo=key(false);W.redo=key(true);
  const paint=()=>{const s=sh();if(!s)return;const ev=sheetEval(s.cells||{});$$('input[data-c]',grid).forEach(i=>{const k=i.dataset.c;if(document.activeElement===i)return;const v=ev.val(k);i.value=shFmt(v);i.classList.toggle('num',typeof v==='number');i.classList.toggle('err',typeof v==='string'&&/^#[A-Z\/0!?]+$/.test(v));i.title=String(s.cells?.[k]||'').startsWith('=')?s.cells[k]:''});
   if(document.activeElement!==fx)fx.value=s.cells?.[sel]??''};
  const draw=()=>{const ss=sheets();if(cur&&!S.items.has(cur))cur=null;if(!cur){cur=ss[0]?.id||newSheet('My first sheet',[['Item','Amount'],['Rent','1200'],['Food','450'],['Travel','120'],['Total','=SUM(B2:B4)']]).id}
-  const s=sh();$('.shp',B).innerHTML=sheets().map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.title)}</option>`).join('');if(document.activeElement!==$('.sht',B))$('.sht',B).value=s.title;W.title(tr('Sheets')+' · '+s.title);paint()};
+  const s=sh();$('.shp',B).innerHTML=sheets().map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.title)}</option>`).join('');if(document.activeElement!==$('.sht',B))$('.sht',B).value=s.title;W.title(tr('Sheets')+' · '+s.title);paint();ubtn()};
  const go=ref=>{const i=$(`input[data-c="${ref}"]`,grid);if(i){i.focus();i.select?.()}};
  grid.addEventListener('focusin',e=>{const i=e.target.closest('input[data-c]');if(!i)return;$$('td.on',grid).forEach(x=>x.classList.remove('on'));i.parentNode.classList.add('on');sel=i.dataset.c;$('.shc',B).textContent=sel;const raw=sh()?.cells?.[sel]??'';i.value=raw;fx.value=raw});
  grid.addEventListener('focusout',e=>{const i=e.target.closest('input[data-c]');if(!i)return;commit(i.dataset.c,i.value);setTimeout(paint,0)});
@@ -1738,6 +1781,7 @@ APPS.sheets={id:'sheets',name:'Sheets',icon:'sheets',bg:'#1f9d6e',w:940,h:620,re
   else if((e.key==='ArrowRight'&&i.selectionStart===i.value.length)||(e.key==='ArrowLeft'&&i.selectionStart===0&&i.selectionEnd===0))mv(e.key==='ArrowRight'?1:-1,0)});
  fx.oninput=()=>{const i=$(`input[data-c="${sel}"]`,grid);if(i&&document.activeElement!==i)i.value=fx.value};
  fx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit(sel,fx.value);paint();go(sel)}};fx.onchange=()=>{commit(sel,fx.value);paint()};
+ $('.shu',B).onclick=()=>step(false);$('.shr',B).onclick=()=>step(true);
  $('.shp',B).onchange=e=>{cur=e.target.value;armed=false;draw()};
  $('.shn',B).onclick=()=>{cur=newSheet('Sheet '+(sheets().length+1)).id;draw();$('.sht',B).select()};
  $('.sht',B).onchange=e=>{const s=sh();if(s){put({...s,title:e.target.value.trim().slice(0,120)||'Untitled sheet'});e.target.blur()}};
@@ -1748,7 +1792,7 @@ APPS.sheets={id:'sheets',name:'Sheets',icon:'sheets',bg:'#1f9d6e',w:940,h:620,re
   try{const ev=sheetEval(s.cells||{});const cells=Object.entries(s.cells||{}).slice(0,600).map(([k,v])=>k+': '+JSON.stringify(v)+(String(v).startsWith('=')?' → '+JSON.stringify(shFmt(ev.val(k))):'')).join('\n');
    const v=await askJSON(`You are editing a spreadsheet in Claude OS, columns A to ${colName(SH_COLS-1)}, rows 1 to ${SH_ROWS}. The selected cell is ${sel}.\nCells now (empty ones left out):\n${cells||'(empty sheet)'}\n\nRequest: ${q}\n\nAnswer with JSON: {"cells": {"B12": "=SUM(B2:B11)", ...} giving each cell to set (strings; formulas start with =; "" clears a cell), "note": one short sentence for the user}. Supported functions: ${Object.keys(FN_LIST).join(', ')}. Use cell ranges like B2:B11. Only A1-style references.`);
    const set=v&&typeof v.cells==='object'?Object.entries(v.cells).filter(([k])=>/^[A-L]([1-9]|[1-5]\d|60)$/.test(k)).slice(0,500):[];
-   const c2={...(sh().cells||{})};set.forEach(([k,x])=>{x=String(x??'').slice(0,2000);if(x==='')delete c2[k];else c2[k]=x});put({...sh(),cells:c2});inp.value='';st.textContent=(v?.note?String(v.note).slice(0,200)+' ':'')+`(${set.length} cell${set.length===1?'':'s'} changed)`}catch(x){st.textContent=errText(x)}busy=false};
+   const c2={...(sh().cells||{})};set.forEach(([k,x])=>{x=String(x??'').slice(0,2000);if(x==='')delete c2[k];else c2[k]=x});if(set.length)setCells(sh(),c2);inp.value='';st.textContent=(v?.note?String(v.note).slice(0,200)+' ':'')+`(${set.length} cell${set.length===1?'':'s'} changed)`}catch(x){st.textContent=errText(x)}busy=false};
  W.ctx=()=>{const s=sh();return s?`Spreadsheet "${s.title}" as CSV:\n${sheetCSV(s).slice(0,5000)}`:''};
  W.onArgs=a=>{if(a?.sheetId){cur=a.sheetId;draw()}};W.histId=()=>cur;
  on(W,draw);draw();
@@ -2082,7 +2126,7 @@ APPS.dev={id:'dev',name:'Developer',icon:'dev',bg:'#1a1917',w:960,h:660,render(W
   const stub=`<script>window.OS=Object.freeze({version:'2.9',load:()=>null,save:()=>{},notify:t=>console.log(t),theme:()=>({dark:false,accent:${JSON.stringify(settings.acc)}}),open:()=>Promise.resolve(),ask:()=>Promise.reject(new Error('Install the app to ask Claude.')),files:{list:()=>Promise.resolve([]),read:()=>Promise.reject(new Error('Install the app first.')),write:()=>Promise.reject(new Error('Install the app first.'))},tasks:{list:()=>Promise.resolve([]),add:()=>Promise.reject(new Error('Install the app first.'))}})<\/script>`;
   const prev=()=>{fr.srcdoc=/<head[^>]*>/i.test(code)?code.replace(/<head[^>]*>/i,x=>x+stub):stub+code};prev();
   ta.oninput=()=>{code=ta.value;try{localStorage.setItem('claude-os-devcode',code)}catch(e){}clearTimeout(t);t=setTimeout(prev,500)};
-  ta.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();ta.setRangeText('  ',ta.selectionStart,ta.selectionEnd,'end');ta.oninput()}};
+  ta.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();(document.execCommand('insertText',false,'  ')||ta.setRangeText('  ',ta.selectionStart,ta.selectionEnd,'end'));ta.oninput()}};
   const inst=()=>{const name=((code.match(/<title>([^<]{1,40})<\/title>/i)||[])[1]||'My app').trim().slice(0,24);const prevA=all('miniapp').find(a=>a.name===name&&a.dev);
    return put({...(prevA||{id:newId('a'),type:'miniapp',data:null,created:Date.now(),color:'#1a1917'}),dev:true,name,desc:'Made in the Developer app',html:code.slice(0,400000)})};
   $('.dvi',b).onclick=()=>{const a=inst();openApp('mini:'+a.id);msg('Installed as '+a.name+'.')};
@@ -2624,6 +2668,8 @@ S.listeners.add(renderIcons);S.listeners.add(renderWidgets);S.listeners.add(appl
 notesLoad();bellUI();initStorage();loadChat();syncUI();
 setTimeout(()=>{LOCK.checked=true},15000);
 const boot=()=>{setTimeout(()=>{$('#boot').classList.add('off');setTimeout(()=>$('#boot').remove(),600)},matchMedia('(prefers-reduced-motion: reduce)').matches?0:250);setTimeout(()=>trashed().filter(f=>Date.now()-f.trashed>30*864e5).forEach(f=>remove(f.id,true)),8000);if(!WM.wins.size)openApp('claude');setTimeout(()=>{if(!settings.toured)startTour();else morningCheck()},3000);setTimeout(remindTick,20000)};
+// Test hook: only with ?test in the address, so automated tests can reach app internals.
+if(new URLSearchParams(location.search).has('test'))window.__os={APPS,WM,S};
 const hot=window.claude?.hot;
 if(hot){hot.snapshot(()=>({chat:chat.msgs.filter(m=>m.content!=='Thinking…')}));hot.ready?hot.ready(d=>{if(d?.chat?.length){chat.msgs=d.chat;chat.loaded=true}boot()}):boot()}else boot();
 }
