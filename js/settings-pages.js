@@ -32,7 +32,7 @@ function setPages27(seg){return {
    <dt>Desktop</dt><dd>New file, folder, note or task, tile or tidy windows, wallpaper, widgets, settings.</dd>
    <dt>Desktop file</dt><dd>Open, open in Code, show in Files, duplicate, history, ask Claude, move to Trash.</dd>
    <dt>Desktop folder, app or Trash</dt><dd>Open, remove from the desktop, move to Trash.</dd>
-   <dt>Dock icon</dt><dd>Open, close, pin or unpin, move left or right, dock settings.</dd>
+   <dt>Dock icon</dt><dd>Every window of the app by title (go to one, or close it), new window, tile these windows, minimize all, close other windows, close all, pin or unpin, move left or right, dock settings.</dd>
    <dt>Window title or empty space</dt><dd>Minimize, maximize, snap left or right, move to another desktop, help, close.</dd>
    <dt>Files</dt><dd>On a file: open, rename, duplicate, history, share, move to Trash. On several: move them all to a folder or the Trash. On empty space: new file, new folder, upload.</dd>
    <dt>Sheets cells</dt><dd>Cut, copy, paste, fill down or right, clear, sort.</dd>

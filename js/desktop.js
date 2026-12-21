@@ -13,10 +13,16 @@ function renderDock(){
  const runKeys=[...new Set([...WM.wins.values()].map(dockKeyOf))].filter(k=>appOf(k)&&!ids.includes(k));
  const mk=(id,pinned)=>{
   const a=appOf(id);
-  const b=el('button');b.innerHTML=tile(a);b.setAttribute('aria-label',a.name);b.title=a.name;if(!pinned)b.classList.add('unp');
-  const ws=[...WM.wins.values()].filter(w=>w.kid===id||(w.app.id===id&&!w.kid));if(ws.length)b.classList.add('run');
+  const b=el('button');b.innerHTML=tile(a);if(!pinned)b.classList.add('unp');
+  const ws=appWins(id),n=ws.length;if(n)b.classList.add('run');
+  const lbl=a.name+(n>1?', '+n+' windows':n?', open':'');b.setAttribute('aria-label',lbl);b.title=lbl;
+  if(n>1){b.insertAdjacentHTML('beforeend',`<i class="wn" aria-hidden="true">${n>9?'9+':n}</i>`);if(settings.dockMulti!=='cycle')b.setAttribute('aria-haspopup','menu')}
+  // A click that lands while this app's list is open just closes it (the pointerdown already did).
+  b.onpointerdown=()=>{b._open=$('#ctx').classList.contains('on')&&$('#ctx').dataset.for===id};
   b.onclick=()=>{
-   if(!ws.length)return openApp(id);
+   if(b._open){b._open=false;return}
+   if(!n)return openApp(id);
+   if(n>1)return settings.dockMulti==='cycle'?appCycle(id):dockMenu(id,b);
    const w=ws.sort((x,y)=>y.el.style.zIndex-x.el.style.zIndex)[0];
    if(w.desk!==WM.desk){switchDesk(w.desk);w.el.classList.remove('min');focus(w);return}
    if(id==='editor'&&WM.top===w)return openApp('editor');
@@ -24,7 +30,7 @@ function renderDock(){
    else{w.el.classList.remove('min');focus(w)}
   };
   b.oncontextmenu=e=>{e.preventDefault();const mv=k=>{const x=[...dockIds()],j=x.indexOf(id);const t=j+k;if(j<0||t<0||t>=x.length)return;[x[j],x[t]]=[x[t],x[j]];settings.dock=x;saveSettings()};
-   showCtx(e,[['Open '+a.name,()=>openApp(id)],ws.length?['Close '+a.name,()=>ws.forEach(w=>closeWin(w))]:0,null,...(pinned?[['Move left',()=>mv(-1)],['Move right',()=>mv(1)],['Unpin from dock',()=>pinApp(id,false)]]:[['Pin to dock',()=>pinApp(id,true)]]),null,deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)],['Dock settings',()=>openApp('set',{page:'appearance'})]].filter(x=>x!==0))};
+   dockMenu(id,b,{full:true,extra:[...(pinned?[['Move left',()=>mv(-1)],['Move right',()=>mv(1)],['Unpin from dock',()=>pinApp(id,false)]]:[['Pin to dock',()=>pinApp(id,true)]]),null,deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)],['Dock settings',()=>openApp('set',{page:'appearance'})]]})};
   d.append(b);
  };
  ids.forEach(id=>mk(id,true));
@@ -131,7 +137,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keydown',e=>{
  if(LOCK.on)return;
- if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.code==='Backquote'){e.preventDefault();swOpen(e.shiftKey?-1:1);return}
+ if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.code==='Backquote'){e.preventDefault();if(!SW.on)swOpen(1,e.shiftKey);else swOpen(e.shiftKey&&!SW.app?-1:1);return}
  if(SW.on&&e.key==='Escape'){swClose(false);return}
  if(e.ctrlKey&&e.altKey&&!e.metaKey){const W=WM.top,c=e.code;let hit=true;
   if(c==='ArrowLeft'&&W)snapWin(W,'l');else if(c==='ArrowRight'&&W)snapWin(W,'r');else if(c==='ArrowUp'&&W)snapWin(W,'t');
@@ -139,6 +145,7 @@ addEventListener('keydown',e=>{
   else if(c==='KeyW'&&W)closeWin(W);else if(c==='KeyM'&&W){W.el.classList.add('min');pickTop()}
   else if(c==='KeyN')cycleWin(e.shiftKey?-1:1);
   else if(c==='KeyT')tileAll();
+  else if(c==='KeyO')toggleOverview();
   else if(c==='KeyU'&&W)snapWin(W,'tl');else if(c==='KeyI'&&W)snapWin(W,'tr');else if(c==='KeyJ'&&W)snapWin(W,'bl');else if(c==='KeyK'&&W)snapWin(W,'br');
   else if(c==='Space'){closeSpot();openApp('claude')}
   else if(c==='KeyV'){closeSpot();const w=openApp('claude');if(w?.voice)startVoice(w.voice)}

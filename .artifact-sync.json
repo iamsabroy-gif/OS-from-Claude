@@ -31,6 +31,7 @@
     "apps/calculator.js": "b2debfe2444a89f75f3749cd87c395f9bfb1b71d3aade64f49445cf938dc77f3",
     "apps/settings.js": "00e0793ce3cc3ea67b5c18f014c3ddfd3d1343e48885deefa690857233173805",
     "js/window-switcher.js": "81d07624d7dcd4f2fce5b00456d5d4d9b38b9ca584c71f177569eb986b247907",
+    "js/windows.js": "",
     "js/desktop.js": "077e0ee5db87313f80b51c2c00a7f1d82e54cdd9852af94a72b0a583f907fcc0",
     "js/keyboard.js": "b3b64fb04753afb2478e1a85f9d226cfaa2d9161a74ac3d80869ea00c0fc7bed",
     "js/desktop-icons.js": "66d9c81f03e262440a614f5a0ac1834c1a08056100a56e6a8b1e49cde2f381d7",

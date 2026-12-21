@@ -53,7 +53,7 @@ const WALLS={
  Aurora:{sky1:'#06202a',sky2:'#1e6b5c',sun:'#d8fff0',h1:'#1d4a4a',h2:'#123236',h3:'#081a1e',stars:1}
 };
 const ACCENTS=['#e0673a','#d6416b','#2f7ae5','#1f9d6e','#8a5cf6','#c88a12'];
-const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
+const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
 const LOCK={on:false,checked:false};
 const lowPower=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760);
 const WALL_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -90,7 +90,9 @@ const SHORTCUTS=[
   ['Shift + F10','Open the menu for what is focused (or the Menu key)'],
   ['Esc','Close the launcher, a menu or a panel']]],
  ['Windows',[
-  ['Alt + `','Switch windows (add Shift to go back)'],
+  ['Alt + `','Switch windows on this desktop (Left and Right arrows move either way)'],
+  ['Alt + Shift + `','Switch between the windows of the app you are in, on every desktop'],
+  ['Ctrl + Alt + O','Show all windows, grouped by app (type to filter, Delete closes one)'],
   ['Ctrl + Alt + N','Next window (add Shift for previous)'],
   ['Ctrl + Alt + Left/Right','Snap the window to half the screen'],
   ['Ctrl + Alt + U, I, J, K','Snap the window to a quarter of the screen'],
@@ -119,7 +121,7 @@ const SHORTCUTS=[
   ['Enter','Send to Claude (Shift + Enter for a new line)'],
   ['Ctrl/Cmd + Enter','Run code in Code'],
   ['Up / Down','Command history in Terminal']]]];
-const SHORTCUT_TIPS=['On a Mac, Alt is the Option key.','Drag a title bar to an edge to snap. Double-click it to maximize. Drag any edge or corner to resize.','Right-click the desktop or a dock icon for a menu.'];
+const SHORTCUT_TIPS=['On a Mac, Alt is the Option key.','Drag a title bar to an edge to snap. Double-click it to maximize. Drag any edge or corner to resize.','Right-click the desktop or a dock icon for a menu. A dock icon\'s menu lists each of its windows.'];
 function shortcutsText(){const w=Math.max(...SHORTCUTS.flatMap(([,l])=>l.map(([k])=>k.length)))+2;
  return 'Keyboard shortcuts\n'+SHORTCUTS.map(([g,l])=>'\n'+g+'\n'+l.map(([k,d])=>k.padEnd(w)+d).join('\n')).join('\n')+'\n\n'+SHORTCUT_TIPS.join('\n')}
 const SYSFILES=[

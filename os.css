@@ -605,3 +605,48 @@ html.bigcur input,html.bigcur textarea,html.bigcur [contenteditable]{cursor:text
 .chtip{position:absolute;z-index:20;pointer-events:none;background:var(--ink);color:var(--win);font-size:12px;padding:5px 8px;border-radius:8px;max-width:260px;white-space:normal}
 .sheets{position:relative}
 @media (max-width:700px){.shcharts{display:none}}
+/* An app's windows: count on the dock icon, the list in the dock menu, the switcher's labels */
+#dock .wn{position:absolute;top:-2px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--acc);color:#fff;font:700 11px/17px Inter,system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--win);pointer-events:none}
+#ctx{max-height:calc(100vh - 16px);overflow-y:auto}
+#ctx .wlh{font-size:12px;font-weight:600;color:var(--mut);padding:6px 12px 3px}
+#ctx .wl{display:flex;align-items:center;gap:2px;max-width:340px}
+#ctx .wl .wgo{flex:1;min-width:0;display:grid;gap:1px}
+#ctx .wl .wgo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ctx .wl .wgo small{font-size:12px;color:var(--mut)}
+#ctx .wl .wgo:hover small{color:inherit;opacity:.85}
+#ctx .wl .wgo.cur span{font-weight:600}
+#ctx .wl .wgo.cur span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin:0 7px 1px 0;vertical-align:middle}
+#ctx .wl .wx{width:30px;flex:none;text-align:center;padding:7px 0;color:var(--mut);opacity:.6}
+#ctx .wl:hover .wx,#ctx .wl .wx:focus-visible{opacity:1}
+#ctx .wl .wx:hover{background:#d4453a;color:#fff}
+#sw .swt{flex-basis:100%;margin:0 0 2px;text-align:center;font-size:13px;font-weight:600}
+#sw div small{font-size:11px;opacity:.7;margin-top:-4px}
+/* Show all windows */
+#ov{position:fixed;inset:0;z-index:9650;display:none;flex-direction:column;padding:18px clamp(12px,4vw,48px);background:rgba(18,16,22,.9);color:#fff;overflow:auto}
+#ov.on{display:flex}
+#ov .ovhd{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+#ov h2{margin:0;font-size:22px}
+#ov .ovn{color:rgba(255,255,255,.75);flex:1;font-size:14px}
+#ov .ovq{width:min(260px,100%);background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)}
+#ov .ovq::placeholder{color:rgba(255,255,255,.65)}
+#ov .ovclose{color:#fff}
+#ov .ovg{flex:1;display:grid;gap:18px;align-content:start}
+#ov section h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px}
+#ov section h3 .ico{width:24px;height:24px;border-radius:7px}
+#ov section h3 small{color:rgba(255,255,255,.7);font-weight:500}
+#ov .ovl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+#ov .ovw{position:relative}
+#ov .ovc{width:100%;display:grid;gap:4px;justify-items:start;text-align:left;padding:8px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.08);color:#fff}
+#ov .ovc:hover,#ov .ovc:focus-visible{background:rgba(255,255,255,.16);border-color:var(--acc);outline:none}
+#ov .ovc.cur{border-color:rgba(255,255,255,.55)}
+#ov .ovp{width:100%;max-height:120px;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--bg) 45%,#1b1a1f);overflow:hidden}
+#ov .ovp .ico{width:44px;height:44px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#ov .ovc.min .ovp{opacity:.55}
+#ov .ovc b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+#ov .ovc small{font-size:12px;color:rgba(255,255,255,.7)}
+#ov .ovx{position:absolute;top:2px;right:2px;color:#fff;background:rgba(0,0,0,.45);border-radius:50%;opacity:0;width:26px;height:26px;min-height:0;min-width:0;padding:0}
+#ov .ovw:hover .ovx,#ov .ovw:focus-within .ovx{opacity:1}
+#ov .ovx:hover{background:#d4453a}
+#ov .empty{color:rgba(255,255,255,.8);padding:40px 0;text-align:center}
+#ov .ovtip{color:rgba(255,255,255,.7);font-size:13px;margin:16px 0 0}
+@media(pointer:coarse){#ov .ovx{opacity:1}#ctx .wl .wx{opacity:1}}

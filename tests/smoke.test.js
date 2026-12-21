@@ -203,7 +203,8 @@ test('dock: one tab stop, arrows move, Shift+F10 opens a menu you can arrow thro
   assert.equal(await page.locator('#dock>button[tabindex="0"]').getAttribute('aria-label'),second,'tab stop follows focus');
   await page.keyboard.press('Shift+F10');await page.locator('#ctx.on').waitFor();
   await page.waitForTimeout(50);
-  const items=await page.locator('#ctx [role=menuitem]').allInnerTexts();
+  // Items are named as active() names them: a window row by its aria-label, the rest by their text.
+  const items=await page.locator('#ctx [role=menuitem]').evaluateAll(l=>l.map(a=>a.getAttribute('aria-label')||a.textContent.trim().slice(0,30)));
   assert.equal(await active(page),items[0],'focus moves into the menu');
   await page.keyboard.press('ArrowDown');assert.equal(await active(page),items[1]);
   await page.keyboard.press('End');assert.equal(await active(page),items.at(-1));
@@ -505,6 +506,66 @@ test('desktop: icons move and stay, drop into a folder or the Trash, app shortcu
   await page.evaluate(()=>openApp('files',{folder:'fold1'}));
   await page.locator('.win.top tbody tr[data-id="f1"]').dragTo(page.locator('#wall'),{targetPosition:{x:700,y:700}});
   assert.equal(await page.evaluate(()=>__os.S.items.get('f1').folder),'','back on the desktop');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('windows: dock count and list, per-app actions, Show all windows, app switcher, step-through setting',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(let i=0;i<3;i++)openApp('editor');openApp('calc');const ws=appWins('editor');ws[1].el.classList.add('min');moveToDesk(ws[2],1);switchDesk(0)});
+  const ed=page.locator('#dock button[aria-label^="Text Editor"]');
+  assert.equal(await ed.getAttribute('aria-label'),'Text Editor, 3 windows');
+  assert.equal(await ed.locator('.wn').textContent(),'3');
+  // A click lists every window, marking the minimized one and the one on desktop 2.
+  await ed.click();
+  assert.equal(await page.locator('#ctx.on .wgo').count(),3);
+  assert.ok(/Minimized/.test(await page.locator('#ctx').innerText())&&/Desktop 2/.test(await page.locator('#ctx').innerText()));
+  // Going to the window on desktop 2 switches desktop.
+  await page.locator('#ctx .wgo',{hasText:'Desktop 2'}).click();
+  assert.equal(await page.evaluate(()=>WM.desk),1);
+  await page.evaluate(()=>switchDesk(0));
+  // Right-click: close one from the list, then the per-app actions.
+  await ed.click({button:'right'});
+  await page.locator('#ctx .wx').first().click();
+  assert.equal(await page.evaluate(()=>appWins('editor').length),2);
+  assert.equal(await page.locator('#ctx.on .wgo').count(),2,'the menu stays open and redraws');
+  await page.locator('#ctx button',{hasText:'Minimize all'}).click();
+  assert.ok(await page.evaluate(()=>appWins('editor').every(w=>w.el.classList.contains('min'))));
+  await ed.click({button:'right'});
+  await page.locator('#ctx button',{hasText:'Tile these windows'}).click();
+  assert.ok(await page.evaluate(()=>appWins('editor').every(w=>!w.el.classList.contains('min')&&w.desk===WM.desk)));
+  // Show all windows: every window, type to filter, Enter goes to it.
+  await page.keyboard.press('Control+Alt+o');
+  assert.equal(await page.locator('#ov.on .ovc').count(),await page.evaluate(()=>WM.wins.size));
+  await page.keyboard.type('calc');
+  assert.equal(await page.locator('#ov .ovc').count(),1);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#ov.on').count(),0);
+  assert.equal(await page.evaluate(()=>WM.top.app.id),'calc');
+  // The top-bar button opens it too, and Delete on a card closes that window.
+  await page.locator('#ovb').click();
+  const n=await page.evaluate(()=>WM.wins.size);
+  await page.locator('#ov .ovc').first().focus();
+  await page.keyboard.press('Delete');
+  assert.equal(await page.evaluate(()=>WM.wins.size),n-1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#ov.on').count(),0);
+  // Alt+Shift+` lists only the front app's windows.
+  await page.evaluate(()=>{openApp('editor');openApp('editor')});
+  await page.keyboard.down('Alt');await page.keyboard.down('Shift');await page.keyboard.press('Backquote');
+  const names=await page.locator('#sw.on div').count();
+  await page.keyboard.up('Shift');await page.keyboard.up('Alt');
+  assert.equal(names,await page.evaluate(()=>appWins('editor').length));
+  // Close other windows keeps one.
+  await ed.click({button:'right'});
+  await page.locator('#ctx button',{hasText:'Close other windows'}).click();
+  assert.equal(await page.evaluate(()=>appWins('editor').length),1);
+  // Step-through setting: each click brings the next window instead of a list.
+  await page.evaluate(()=>{openApp('editor');openApp('editor');settings.dockMulti='cycle';renderDock()});
+  const a=await page.evaluate(()=>WM.top.key);
+  await ed.click();
+  assert.notEqual(await page.evaluate(()=>WM.top.key),a);
+  assert.equal(await page.locator('#ctx.on').count(),0);
   assert.deepEqual(errors,[]);
   await page.close();
 });
