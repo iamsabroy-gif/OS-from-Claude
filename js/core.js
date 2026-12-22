@@ -331,6 +331,7 @@ addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))closeMenus()});
 const WM={z:20,wins:new Map(),n:0,top:null};
 const snapEl=$('#snap');
 function openApp(id,args={}){
+ if(SITES[id]){openSite(id);return null}
  const kid=id;if(String(id).startsWith('mini:')){args={...args,appId:id.slice(5)};id='mini'}
  if((id==='editor'||id==='code')&&args.fileId&&S.items.get(args.fileId)?.bin)id='preview';
  const app=APPS[id];if(!app)return null;

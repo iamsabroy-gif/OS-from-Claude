@@ -15,13 +15,14 @@ function renderDock(){
  const runKeys=[...new Set([...WM.wins.values()].map(dockKeyOf))].filter(k=>appOf(k)&&!ids.includes(k));
  const mk=(id,pinned)=>{
   const a=appOf(id);
-  const b=el('button');b.innerHTML=tile(a);if(!pinned)b.classList.add('unp');
+  const b=iconEl(a);b.innerHTML=tile(a);if(!pinned)b.classList.add('unp');
   const ws=appWins(id),n=ws.length;if(n)b.classList.add('run');
-  const lbl=a.name+(n>1?', '+n+' windows':n?', open':'');b.setAttribute('aria-label',lbl);b.dataset.dock=id;b.dataset.tip=a.name;if(n&&ws.every(w=>w.el.classList.contains('min')))b.classList.add('allmin');
+  const lbl=(a.site?siteTip(a):a.name)+(n>1?', '+n+' windows':n?', open':'');b.setAttribute('aria-label',lbl);b.dataset.dock=id;b.dataset.tip=a.name;if(n&&ws.every(w=>w.el.classList.contains('min')))b.classList.add('allmin');
   if(n>1){b.insertAdjacentHTML('beforeend',`<i class="wn" aria-hidden="true">${n>9?'9+':n}</i>`);if(settings.dockMulti!=='cycle')b.setAttribute('aria-haspopup','menu')}
   // A click that lands while this app's list is open just closes it (the pointerdown already did).
   b.onpointerdown=()=>{b._open=$('#ctx').classList.contains('on')&&$('#ctx').dataset.for===id};
   b.onclick=()=>{
+   if(a.site)return;
    if(b._open){b._open=false;return}
    if(!n)return openApp(id);
    if(n>1)return settings.dockMulti==='cycle'?appCycle(id):dockMenu(id,b);
@@ -101,11 +102,11 @@ function closeSpot(launched){if(!spot.classList.contains('on'))return;spot.class
 function drawSpot(){
  const q=sq.value.trim().toLowerCase();
  sg.style.display=q?'none':'grid';
- const launch=[...Object.values(APPS).filter(a=>a.id!=='mini'),...all('miniapp').map(miniApp)];
+ const launch=[...Object.values(APPS).filter(a=>a.id!=='mini'),...all('miniapp').map(miniApp),...Object.values(SITES)];
  sq.setAttribute('aria-expanded',String(!!q));if(!q)sq.removeAttribute('aria-activedescendant');
- if(!q){sg.innerHTML=launch.map(a=>`<button data-app="${esc(a.id)}">${tile(a)}<span>${esc(a.name)}</span></button>`).join('');sl.innerHTML='';items=[];return}
+ if(!q){sg.innerHTML=launch.map(a=>{const n=iconEl(a);n.dataset.app=a.id;if(a.site)n.setAttribute('aria-label',siteTip(a));n.innerHTML=`${tile(a)}<span>${esc(a.name)}</span>`;return n.outerHTML}).join('');sl.innerHTML='';items=[];return}
  const snip=t=>{t=String(t||'').replace(/\s+/g,' ');const i=t.toLowerCase().indexOf(q);return i<0?'':(i>30?'…':'')+t.slice(Math.max(0,i-30),i+70)};
- items=[...launch.filter(a=>a.name.toLowerCase().includes(q)).map(a=>({label:a.name,kind:'App',ico:tile(a),go:()=>openApp(a.id)})),
+ items=[...launch.filter(a=>a.name.toLowerCase().includes(q)).map(a=>({label:a.name,kind:a.site?'Website':'App',ico:tile(a),go:()=>openApp(a.id)})),
   ...chat.msgs.filter(m=>m.content&&m.content!=='Thinking…'&&String(m.content).toLowerCase().includes(q)).slice(-3).map(m=>({label:m.role==='user'?'You asked Claude':'Claude said',sub:snip(m.content),kind:'Chat',ico:tile(APPS.claude),go:()=>openApp('claude')})),
   ...all('note').filter(n=>String(n.body||'').toLowerCase().includes(q)).slice(0,4).map(n=>({label:noteTitle(n),sub:snip(n.body),kind:'Note',ico:tile(APPS.notes),go:()=>openApp('notes',{noteId:n.id})})),
   ...folders().filter(f=>f.name.toLowerCase().includes(q)).map(f=>({label:f.name,kind:'Folder',ico:tile(APPS.files),go:()=>openApp('files',{folder:f.id})})),
@@ -128,7 +129,7 @@ sq.onkeydown=e=>{
  if(e.key==='Enter'&&items[sel]){const it=items[sel];closeSpot(true);it.go()}
 };
 sl.onclick=e=>{const b=e.target.closest('button');if(b){const it=items[b.dataset.i];closeSpot(true);it.go()}};
-sg.onclick=e=>{const b=e.target.closest('[data-app]');if(b){closeSpot(true);openApp(b.dataset.app)}};
+sg.onclick=e=>{const b=e.target.closest('[data-app]');if(b&&SITES[b.dataset.app])closeSpot();else if(b){closeSpot(true);openApp(b.dataset.app)}};
 spot.onclick=e=>{if(e.target===spot)closeSpot()};
 $('#diskb').onclick=()=>openApp('set',{page:'storage'});$('#store').onclick=()=>openApp('set',{page:'sync'});$('#store').setAttribute('role','button');$('#store').tabIndex=0;$('#setb').onclick=()=>openApp('set');
 $('#logo').onclick=openSpot;$('#search').onclick=openSpot;$('#clock').onclick=()=>openApp('cal');

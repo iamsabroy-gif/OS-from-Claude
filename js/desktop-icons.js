@@ -4,13 +4,16 @@
 // Icons sit on a grid counted from the top-right corner, so they stay put when the window resizes.
 // Drag one to move it (the spot is saved), onto a folder or the Trash to file it, or into a Files window.
 const DESK_CELL={w:96,h:100},DESK_MAX=60;
-const deskHasApp=id=>(settings.deskApps||[]).includes(id);
-function deskApp(id,on){const l=(settings.deskApps||[]).filter(x=>x!==id);if(on)l.push(id);settings.deskApps=l;saveSettings();renderIcons()}
+// Websites are on the desktop until removed; apps are not until added.
+const deskHasApp=id=>SITES[id]?!(settings.sitesOff||[]).includes(id):(settings.deskApps||[]).includes(id);
+function deskApp(id,on){if(SITES[id]){const l=(settings.sitesOff||[]).filter(x=>x!==id);if(!on)l.push(id);settings.sitesOff=l;saveSettings();renderIcons();return}
+ const l=(settings.deskApps||[]).filter(x=>x!==id);if(on)l.push(id);settings.deskApps=l;saveSettings();renderIcons()}
 function deskItems(){const out=[];
  (settings.deskApps||[]).forEach(id=>{const a=APPS[id];if(a)out.push({key:'app:'+id,kind:'app',app:a,name:a.name})});
  foldersIn('').forEach(d=>out.push({key:'folder:'+d.id,kind:'folder',item:d,name:d.name}));
  visibleFiles().filter(f=>!f.folder).forEach(f=>out.push({key:'file:'+f.id,kind:'file',item:f,name:f.name}));
- return out.slice(0,DESK_MAX)}
+ // Websites come last, so they fill free places and no icon already there moves.
+ return [...out.slice(0,DESK_MAX),...Object.values(SITES).filter(a=>deskHasApp(a.id)).map(a=>({key:'app:'+a.id,kind:'app',app:a,name:a.name}))]}
 let deskDrag=null,deskPend=false;
 function deskGrid(){const box=$('#icons');return {cols:Math.max(1,Math.floor(box.clientWidth/DESK_CELL.w)),rows:Math.max(1,Math.floor(box.clientHeight/DESK_CELL.h))}}
 const deskPlace=(b,c,r)=>{b.style.right=(c*DESK_CELL.w)+'px';b.style.top=(r*DESK_CELL.h)+'px'};
@@ -32,11 +35,13 @@ function renderIcons(){
  const place=[];items.forEach(it=>{const p=pos[it.key];if(p&&p[0]<cols&&p[1]<rows&&!taken.has(cellKey(p[0],p[1]))){taken.add(cellKey(p[0],p[1]));place.push([it,p[0],p[1]])}else place.push([it,null,null])});
  let fc=0,fr=0;const nextFree=()=>{while(taken.has(cellKey(fc,fr))){fr++;if(fr>=rows){fr=0;fc++}if(fc>cols+4)break}taken.add(cellKey(fc,fr));return [fc,fr]};
  place.forEach(p=>{if(p[1]==null){const [c,r]=nextFree();p[1]=c;p[2]=r}});
- const make=(it,c,r)=>{const b=el('button','dicon');b.dataset.key=it.key;b.dataset.kind=it.kind;
+ const make=(it,c,r)=>{const b=iconEl(it.app,'dicon');if(it.app?.site)b.setAttribute('aria-label',siteTip(it.app));b.dataset.key=it.key;b.dataset.kind=it.kind;
   const ic=it.kind==='app'?tile(it.app):it.kind==='folder'?`<span class="ico" style="background:#5b8fd9;color:#fff">${SVG.folder}</span>`:it.kind==='trash'?`<span class="ico" style="background:rgba(255,255,255,.92);color:#6b675f">${SVG.trash}</span>`:`<span class="ico" style="background:rgba(255,255,255,.92);color:var(--acc)">${SVG.doc}</span>`;
   b.innerHTML=ic;b.append(el('span',null,it.name));b.title=it.name+(it.kind==='file'&&it.item.bin?' · '+binLabel(it.item):'');deskPlace(b,c,r);
   if(it.kind==='app'&&b.firstElementChild)b.firstElementChild.classList.add('ico');
-  b.onclick=e=>{if(b._moved){b._moved=false;return}if(e.detail===0||innerWidth<900||settings.clickOpen==='single'||e.detail>=2)deskOpen(it)};
+  b.onclick=e=>{const go=!b._moved&&(e.detail===0||innerWidth<900||settings.clickOpen==='single'||e.detail>=2);b._moved=false;
+   // A website's icon is a link: let it through, or stop it.
+   if(it.app?.site){if(!go)e.preventDefault()}else if(go)deskOpen(it)};
   b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();showCtx(e,deskIconMenu(it))};
   box.append(b);return b};
  place.forEach(([it,c,r])=>make(it,c,r));

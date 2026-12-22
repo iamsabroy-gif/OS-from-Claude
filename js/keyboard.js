@@ -29,9 +29,9 @@ $('#spotg').addEventListener('keydown',e=>{
 
 // Dock: one tab stop; arrows, Home and End move along it.
 let dockAt=0;
-const dockRove=()=>{const bs=[...$$('#dock>button')];if(!bs.length)return;dockAt=Math.min(dockAt,bs.length-1);bs.forEach((b,n)=>b.tabIndex=n===dockAt?0:-1)};
-$('#dock').addEventListener('keydown',e=>{arrowNav(e,[...$$('#dock>button')],{axis:'horizontal'})});
-$('#dock').addEventListener('focusin',e=>{const bs=[...$$('#dock>button')],n=bs.indexOf(e.target);if(n>=0){dockAt=n;dockRove()}});
+const dockRove=()=>{const bs=[...$$('#dock>:is(button,a)')];if(!bs.length)return;dockAt=Math.min(dockAt,bs.length-1);bs.forEach((b,n)=>b.tabIndex=n===dockAt?0:-1)};
+$('#dock').addEventListener('keydown',e=>{arrowNav(e,[...$$('#dock>:is(button,a)')],{axis:'horizontal'})});
+$('#dock').addEventListener('focusin',e=>{const bs=[...$$('#dock>:is(button,a)')],n=bs.indexOf(e.target);if(n>=0){dockAt=n;dockRove()}});
 new MutationObserver(dockRove).observe($('#dock'),{childList:true});dockRove();
 
 // Menus and panels: focus moves in when they open and goes back to where it was when they close.

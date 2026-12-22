@@ -1157,3 +1157,28 @@ test('Claude asks before using the web once it has read something, and shows exa
   assert.deepEqual(await page.evaluate(()=>{const n=new Set(claudeTools().map(t=>t.name));return [...GUARD_PLAIN,...Object.keys(GUARD_WEB),...GUARD_ALONE].filter(x=>!n.has(x))}),[]);
   assert.deepEqual(errors,[]);await page.close();
 });
+
+test('Website shortcuts open the real site in the browser from the desktop, launcher, search and dock',async()=>{
+  const {page,errors}=await boot();
+  await page.context().route(/^https:\/\/(www\.youtube|web\.whatsapp|mail\.google)\.com/,r=>r.fulfill({contentType:'text/html',body:'site'}));
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;saveSettings()});
+  const opens=async(act,url)=>{const [p]=await Promise.all([page.waitForEvent('popup',{timeout:8000}),act()]);await p.waitForLoadState();assert.equal(p.url(),url);assert.equal(await p.evaluate(()=>window.opener),null);await p.close()};
+  const icon=k=>page.locator(`#icons .dicon[data-key="app:web:${k}"]`),YT='https://www.youtube.com/',WA='https://web.whatsapp.com/',GM='https://mail.google.com/';
+  let popups=0;page.on('popup',()=>popups++);
+  await opens(()=>icon('youtube').dblclick(),YT);await opens(()=>icon('whatsapp').dblclick(),WA);await opens(()=>icon('gmail').dblclick(),GM);assert.equal(popups,3,'a double-click opens one tab');
+  // One click only selects, and dragging moves the icon.
+  await icon('gmail').click();const a=await icon('gmail').boundingBox();
+  await page.mouse.move(a.x+40,a.y+30);await page.mouse.down();await page.mouse.move(a.x-250,a.y+30,{steps:6});await page.mouse.up();await page.waitForTimeout(300);
+  assert.ok((await icon('gmail').boundingBox()).x<a.x-100);assert.equal(popups,3);
+  await icon('gmail').focus();await opens(()=>page.keyboard.press('Enter'),GM);
+  // The launcher, search, and a right-click menu.
+  await page.evaluate(()=>openSpot());await opens(()=>page.locator('#spotg [data-app="web:youtube"]').click(),YT);assert.equal(await page.locator('#spot.on').count(),0);
+  await page.evaluate(()=>openSpot());await page.keyboard.type('whatsapp');await opens(()=>page.keyboard.press('Enter'),WA);
+  await icon('youtube').click({button:'right'});await opens(()=>page.locator('#ctx button',{hasText:'Open YouTube'}).click(),YT);
+  // Pinned to the dock, and taken off the desktop for good.
+  await page.evaluate(()=>openSpot());await page.locator('#spotg [data-app="web:youtube"]').click({button:'right'});await page.locator('#ctx button',{hasText:'Pin to dock'}).click();await page.keyboard.press('Escape');
+  await opens(()=>page.locator('#dock a[data-dock="web:youtube"]').click(),YT);
+  await icon('whatsapp').click({button:'right'});await page.locator('#ctx button',{hasText:'Remove from desktop'}).click();
+  await page.waitForTimeout(600);await page.reload();await page.locator('#dock a[data-dock="web:youtube"]').waitFor();assert.equal(await icon('whatsapp').count(),0);assert.equal(await icon('youtube').count(),1);
+  assert.deepEqual(errors,[]);await page.close();
+});

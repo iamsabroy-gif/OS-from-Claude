@@ -3,7 +3,7 @@
 // Classes decide where a window is; everything here only animates between those states, so nothing waits for an animation.
 const calm=()=>document.documentElement.classList.contains('rm')||document.hidden||LOCK.on;
 const sideDock=()=>innerWidth>700&&(settings.dockPos==='left'||settings.dockPos==='right');
-const dockBtn=id=>[...$$('#dock>button')].find(b=>b.dataset.dock===id);
+const dockBtn=id=>[...$$('#dock>:is(button,a)')].find(b=>b.dataset.dock===id);
 const MOVE_EASE='cubic-bezier(.3,.7,.2,1)';
 
 // ---------- windows ----------
@@ -60,7 +60,7 @@ function magDraw(){const d=$('#dock'),v=sideDock(),k=MAG.k;if(!k){d.classList.re
  d.style.setProperty('--m1',magShift(MAG.p)*k+'px');d.style.setProperty('--m2',magShift(len-MAG.p)*k+'px');dockTip()}
 function magStep(){MAG.raf=0;const g=MAG.to-MAG.k;MAG.k=Math.abs(g)<.02?MAG.to:MAG.k+g*.32;magDraw();if(MAG.k!==MAG.to)MAG.raf=requestAnimationFrame(magStep)}
 function magTo(k){MAG.to=k;if(!MAG.raf)MAG.raf=requestAnimationFrame(magStep)}
-$('#dock').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;TIP.hush=false;TIP.btn=e.target.closest('#dock>button');
+$('#dock').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;TIP.hush=false;TIP.btn=e.target.closest('#dock>:is(button,a)');
  if(!magOn()){if(MAG.k)magTo(0);dockTip();return}
  const r=$('#dock').getBoundingClientRect();MAG.p=sideDock()?e.clientY-r.top:e.clientX-r.left;magTo(1)});
 $('#dock').addEventListener('pointerleave',()=>{TIP.btn=null;dockTip();magTo(0)});
@@ -73,7 +73,7 @@ function dockTip(){let t=$('#dtip');const b=TIP.btn;
  const r=(b.querySelector('.ico')||b).getBoundingClientRect(),p=sideDock()?settings.dockPos:'bottom',w=t.offsetWidth,h=t.offsetHeight;
  const x=p==='left'?r.right+12:p==='right'?r.left-w-12:r.left+r.width/2-w/2,y=p==='bottom'?r.top-h-10:r.top+r.height/2-h/2;
  t.style.transform=`translate(${Math.round(Math.max(6,Math.min(x,innerWidth-w-6)))}px,${Math.round(y)}px)`}
-$('#dock').addEventListener('focusin',e=>{const b=e.target.closest('#dock>button');if(b?.matches(':focus-visible')){TIP.btn=b;dockTip()}});
+$('#dock').addEventListener('focusin',e=>{const b=e.target.closest('#dock>:is(button,a)');if(b?.matches(':focus-visible')){TIP.btn=b;dockTip()}});
 $('#dock').addEventListener('focusout',()=>{TIP.btn=null;dockTip()});
 $('#dock').addEventListener('pointerdown',()=>{TIP.btn=null;TIP.hush=true;dockTip()});
 // Icons may only grow past the dock's edge when everything fits; otherwise the dock scrolls.
