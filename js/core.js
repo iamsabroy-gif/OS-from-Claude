@@ -53,7 +53,7 @@ const WALLS={
  Aurora:{sky1:'#06202a',sky2:'#1e6b5c',sun:'#d8fff0',h1:'#1d4a4a',h2:'#123236',h3:'#081a1e',stars:1}
 };
 const ACCENTS=['#e0673a','#d6416b','#2f7ae5','#1f9d6e','#8a5cf6','#c88a12'];
-const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',dockMag:true,name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
+const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',dockMag:true,pocket:[],name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
 const LOCK={on:false,checked:false};
 const lowPower=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760);
 const WALL_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -92,6 +92,7 @@ const SHORTCUTS=[
  ['Windows',[
   ['Alt + `','Switch windows on this desktop (Left and Right arrows move either way)'],
   ['Alt + Shift + `','Switch between the windows of the app you are in, on every desktop'],
+  ['Ctrl + Alt + P','Open the Pocket, which holds files on their way to other folders'],
   ['Ctrl + Alt + O','Show all windows, grouped by app (type to filter, Delete closes one)'],
   ['Ctrl + Alt + N','Next window (add Shift for previous)'],
   ['Ctrl + Alt + Left/Right','Snap the window to half the screen'],

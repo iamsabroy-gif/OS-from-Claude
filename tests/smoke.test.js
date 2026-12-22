@@ -803,3 +803,66 @@ test('Show all windows shows live previews that cannot disturb the real windows'
   await page.keyboard.press('Escape');assert.equal(await page.locator('.shot').count(),0);
   assert.deepEqual(errors,[]);await page.close();
 });
+
+// ---------- the Pocket ----------
+test('Pocket: gather files from anywhere, move them on together, undo, and drag them out',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;saveSettings();
+    put({id:'d1',type:'folder',name:'Work'});put({id:'d2',type:'folder',name:'Done'});
+    for(const [i,f] of [['a','d1'],['b','d1'],['c',''],['d','']])put({id:'k-'+i,type:'file',name:i+'.txt',content:i,folder:f})});
+  await page.waitForTimeout(300);
+  const held=()=>page.evaluate(()=>pocketFiles().map(f=>f.id)),where=i=>page.evaluate(i=>__os.S.items.get(i).folder,i);
+  // Drag two selected files out of a Files window to the drop zone.
+  await page.evaluate(()=>openApp('files',{folder:'d1'}));
+  const row=i=>page.locator(`.win.top tbody tr[data-id="${i}"]`);
+  await row('k-a').click();await row('k-b').click({modifiers:['Shift']});
+  const drag=async(from,to)=>{const a=await from.boundingBox();await page.mouse.move(a.x+30,a.y+a.height/2);await page.mouse.down();await page.mouse.move(a.x+50,a.y+a.height/2+12,{steps:4});await page.waitForTimeout(350);
+    const b=typeof to==='function'?await to():await to.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await page.waitForTimeout(120);await page.mouse.up();await page.waitForTimeout(200)};
+  await drag(row('k-a'),page.locator('#pkdrop'));
+  assert.deepEqual(await held(),['k-a','k-b']);
+  assert.equal(await where('k-a'),'d1','holding a file does not move it');
+  assert.equal(await page.locator('#pkdrop.on').count(),0,'the drop zone goes away');
+  // From a desktop icon, and from a right-click menu.
+  await page.evaluate(()=>closeWin(__os.WM.top));await page.waitForTimeout(250);
+  const icon=k=>page.locator(`#icons .dicon[data-key="${k}"]`);
+  await drag(icon('file:k-c'),page.locator('#pkdrop'));
+  await icon('file:k-d').click({button:'right'});await page.locator('#ctx button',{hasText:'Add to the Pocket'}).click();
+  assert.deepEqual(await held(),['k-a','k-b','k-c','k-d']);
+  assert.equal(await page.locator('#pkb .pkn').textContent(),'4');
+  // Move two picked files; the rest stay.
+  await page.keyboard.press('Control+Alt+p');
+  const pk=page.locator('#pk.on');await pk.locator('.pkf').nth(0).click();await pk.locator('.pkf').nth(2).click();
+  await pk.locator('select').selectOption('d2');
+  assert.deepEqual([await where('k-a'),await where('k-c'),await where('k-b')],['d2','d2','d1']);
+  assert.deepEqual(await held(),['k-b','k-d']);
+  await page.locator('.toast .ta',{hasText:'Undo'}).last().click();
+  assert.deepEqual([await where('k-a'),await where('k-c')],['d1','']);
+  assert.deepEqual((await held()).sort(),['k-a','k-b','k-c','k-d']);
+  // Drag one out onto a folder on the desktop, and one into an open Files window.
+  if(!await pk.count())await page.locator('#pkb').click();
+  await drag(page.locator('#pk li[data-id="k-b"]'),icon('folder:d2'));
+  assert.equal(await where('k-b'),'d2');assert.equal((await held()).includes('k-b'),false);
+  await page.evaluate(()=>{const w=openApp('files',{folder:'d2'});w.el.style.left='20px';w.el.style.top='330px';w.el.style.height='330px'});
+  await page.waitForTimeout(300);if(!await pk.count())await page.locator('#pkb').click();
+  await drag(page.locator('#pk li[data-id="k-d"]'),page.locator('.win.top .flist'));
+  assert.equal(await where('k-d'),'d2');
+  // The dock is not a folder: dropping there leaves the file where it is.
+  if(!await pk.count())await page.locator('#pkb').click();
+  await drag(page.locator('#pk li[data-id="k-a"]'),page.locator('#dock button[data-dock="notes"]'));
+  assert.equal(await where('k-a'),'d1');assert.equal((await held()).includes('k-a'),true);
+  // Everything left to a new folder; then emptying it never deletes a file.
+  if(!await pk.count())await page.locator('#pkb').click();
+  await pk.locator('select').selectOption('+');await page.keyboard.type('Archive');await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>folderName(__os.S.items.get('k-a').folder)),'Archive');
+  assert.deepEqual(await held(),[]);
+  await page.evaluate(()=>{pocketAdd(['k-a','sys-welcome','d1']);pocketAdd(['k-b']);remove('k-b')});
+  assert.deepEqual(await held(),['k-a'],'no system files, folders or trashed files');
+  if(!await pk.count())await page.locator('#pkb').click();
+  await pk.locator('[data-k=clear]').click();
+  assert.deepEqual(await held(),[]);assert.ok(await page.evaluate(()=>!__os.S.items.get('k-a').trashed));
+  // Files dropped from the computer are added and held.
+  await page.evaluate(()=>{const d=new DataTransfer();d.items.add(new File(['hi'],'from-pc.txt',{type:'text/plain'}));document.querySelector('#pkdrop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:d}))});
+  await page.waitForFunction(()=>pocketFiles().some(f=>f.name==='from-pc.txt'));
+  assert.equal(await page.evaluate(()=>[...__os.S.items.values()].filter(f=>f.name==='from-pc.txt').length),1,'imported once');
+  assert.deepEqual(errors,[]);await page.close();
+});

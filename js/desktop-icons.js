@@ -54,15 +54,16 @@ addEventListener('pointerdown',e=>{const b=e.target.closest?.('#icons .dicon');i
  const r0=b.getBoundingClientRect(),dx=e.clientX-r0.left,dy=e.clientY-r0.top,x0=e.clientX,y0=e.clientY;let on=false,over=null;
  const key=b.dataset.key;
  const mv=m=>{if(!on&&Math.hypot(m.clientX-x0,m.clientY-y0)<5)return;
-  if(!on){on=true;deskDrag=key;b.classList.add('dragging');b.style.position='fixed';b.style.right='auto'}
+  if(!on){on=true;deskDrag=key;if(key.startsWith('file:'))pocketHot(true);b.classList.add('dragging');b.style.position='fixed';b.style.right='auto'}
   b.style.left=(m.clientX-dx)+'px';b.style.top=(m.clientY-dy)+'px';
   b.style.pointerEvents='none';const t=document.elementFromPoint(m.clientX,m.clientY);b.style.pointerEvents='';
-  const tgt=t?.closest?.('#icons .dicon[data-kind=folder],#icons .dicon[data-kind=trash],section.win tr[data-fold],section.win nav button[data-k]');
+  const tgt=t?.closest?.('#icons .dicon[data-kind=folder],#icons .dicon[data-kind=trash],section.win tr[data-fold],section.win nav button[data-k],#pkdrop,#pkb');
   if(over!==tgt){over?.classList.remove('drop');over=tgt;over?.classList.add('drop')}};
  const up=m=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!on)return;
-  b._moved=true;setTimeout(()=>{b._moved=false},0);over?.classList.remove('drop');deskDrag=null;
+  b._moved=true;setTimeout(()=>{b._moved=false},0);over?.classList.remove('drop');deskDrag=null;pocketHot(false);
   const it=deskItems().find(x=>x.key===key)||(key==='trash'?{key,kind:'trash'}:null);
   const fileId=it?.kind==='file'?it.item.id:null;
+  if(over?.matches('#pkdrop,#pkb')){deskPend=false;if(fileId)pocketAdd([fileId]);$('#icons')._sig='';renderIcons();return}
   if(over&&it){const k=over.dataset.kind,fold=over.dataset.fold||over.dataset.key?.replace(/^folder:/,''),nk=over.dataset.k;
    if(k==='trash'||nk==='trash'){deskTrash(it);renderIcons();return}
    if(fileId&&(k==='folder'||over.matches('tr[data-fold]')))return deskMoveTo([fileId],fold),renderIcons();
@@ -76,11 +77,11 @@ addEventListener('pointerdown',e=>{const b=e.target.closest?.('#icons .dicon');i
   deskPend=false;renderIcons()};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
 // Files rows dragged out of a Files window land on the desktop (All files).
-{const isOurs=e=>[...(e.dataTransfer?.types||[])].includes('application/x-claudeos-files');
+{const isOurs=e=>[...(e.dataTransfer?.types||[])].includes('application/x-claudeos-files')&&!e.target.closest?.('#dock,#bar,#widgets,.panel,.toast');
  addEventListener('dragover',e=>{if(isOurs(e)&&!e.target.closest?.('section.win')){e.preventDefault();e.dataTransfer.dropEffect='move'}});
- addEventListener('drop',e=>{if(!isOurs(e)||e.target.closest?.('section.win'))return;e.preventDefault();let ids=[];try{ids=JSON.parse(e.dataTransfer.getData('application/x-claudeos-files'))}catch(x){}
+ addEventListener('drop',e=>{if(!isOurs(e)||e.defaultPrevented||e.target.closest?.('section.win'))return;e.preventDefault();let ids=[];try{ids=JSON.parse(e.dataTransfer.getData('application/x-claudeos-files'))}catch(x){}
   const t=e.target.closest?.('#icons .dicon');if(t?.dataset.kind==='trash'){ids.forEach(i=>{const f=S.items.get(i);if(f)deskTrash({kind:'file',item:f})});return}
-  if(t?.dataset.kind==='folder')return deskMoveTo(ids,t.dataset.key.slice(7));deskMoveTo(ids,'')})}
+  const to=t?.dataset.kind==='folder'?t.dataset.key.slice(7):'';if(!pocketDrop(ids,to))deskMoveTo(ids,to)})}
 // Keyboard: Delete moves a focused desktop item to the Trash, Enter opens it.
 addEventListener('keydown',e=>{const b=e.target.closest?.('#icons .dicon');if(!b)return;const it=deskItems().find(x=>x.key===b.dataset.key);if(!it)return;
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deskTrash(it)}});

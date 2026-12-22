@@ -64,7 +64,7 @@ addEventListener('keydown',e=>{
 // Right-click menu for a file, on the desktop and in Files. extra: items the caller adds (Files adds Move to Trash with undo).
 function fileMenu(f,extra=[]){return [['Open',()=>openApp('editor',{fileId:f.id})],...(f.bin?[]:[['Open in Code',()=>openApp('code',{fileId:f.id})]]),['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
  ['Duplicate',()=>{const c=put({...f,id:newId(),name:uniqueName(f.name),system:false,updated:Date.now()});toast('Made '+(c?.name||'a copy')+'.',APPS.files)}],
- ['Version history',()=>openApp('history',{id:f.id})],...(typeof shareCopy==='function'?[['Copy to the Shared folder',()=>shareCopy(f)]]:[]),
+ ...(f.system?[]:[pocketMenu([f.id])]),['Version history',()=>openApp('history',{id:f.id})],...(typeof shareCopy==='function'?[['Copy to the Shared folder',()=>shareCopy(f)]]:[]),
  ['Ask Claude about it',()=>openApp('claude',{prompt:'Look at my file "'+f.name+'" and tell me what is in it in a few lines.'})],...(extra.length?[null,...extra]:f.system?[]:[null,['Move to Trash',()=>{remove(f.id);toast('Moved '+f.name+' to Trash.',APPS.files,null,{label:'Undo',fn:()=>restore(f.id)})}]])]}
 function renderWidgets(){
  const t0=today();
@@ -149,6 +149,7 @@ addEventListener('keydown',e=>{
   else if(c==='KeyN')cycleWin(e.shiftKey?-1:1);
   else if(c==='KeyT')tileAll();
   else if(c==='KeyO')toggleOverview();
+  else if(c==='KeyP')togglePocket();
   else if(c==='KeyU'&&W)snapWin(W,'tl');else if(c==='KeyI'&&W)snapWin(W,'tr');else if(c==='KeyJ'&&W)snapWin(W,'bl');else if(c==='KeyK'&&W)snapWin(W,'br');
   else if(c==='Space'){closeSpot();openApp('claude')}
   else if(c==='KeyV'){closeSpot();const w=openApp('claude');if(w?.voice)startVoice(w.voice)}

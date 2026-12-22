@@ -108,7 +108,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
  W.body.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select'))return;const r=e.target.closest('tbody tr');e.preventDefault();e.stopPropagation();
   const id=r?.dataset.id,fd=r?.dataset.fold;if(r){if(!sel.has(rowKey(r)))pick(r);r.focus()}
   if(r&&sel.size>1&&view!=='trash'){const ks=[...sel],fids=ks.filter(k=>S.items.get(k)?.type==='file');
-   return showCtx(e,[[`Open ${fids.length} file${fids.length===1?'':'s'}`,()=>fids.slice(0,8).forEach(i=>openApp('editor',{fileId:i}))],null,['Move to All files',()=>moveMany(fids,'')],...folders().slice(0,8).map(d=>['Move to '+d.name,()=>moveMany(fids,d.id)]),null,[`Move ${ks.length} items to Trash`,()=>delMany(ks)]])}
+   return showCtx(e,[[`Open ${fids.length} file${fids.length===1?'':'s'}`,()=>fids.slice(0,8).forEach(i=>openApp('editor',{fileId:i}))],...(fids.length?[pocketMenu(fids)]:[]),null,['Move to All files',()=>moveMany(fids,'')],...folders().slice(0,8).map(d=>['Move to '+d.name,()=>moveMany(fids,d.id)]),null,[`Move ${ks.length} items to Trash`,()=>delMany(ks)]])}
   if(r&&sel.size>1&&view==='trash'){const ks=[...sel];return showCtx(e,[[`Restore ${ks.length} items`,()=>act(`Restored ${ks.length} items`,ks,()=>ks.forEach(k=>restore(k)))],null,[`Delete ${ks.length} forever`,()=>ks.forEach(k=>{binForget(S.items.get(k));remove(k,true)})]])}
   if(id&&view==='trash')return showCtx(e,[['Restore',()=>act(`Restored ${nm(id)}`,[id],()=>restore(id))],null,['Delete forever',()=>{binForget(S.items.get(id));remove(id,true)}]]);
   if(id){const f=S.items.get(id);if(f)showCtx(e,fileMenu(f,[...(f.system?[]:[['Rename (F2)',()=>startRename(id)]]),[f.system?'Hide (Delete)':'Move to Trash (Delete)',()=>del(id)]]));return}
@@ -130,10 +130,14 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
  const target=e=>e.target.closest?.('tr[data-fold],nav button[data-k]');
  W.body.addEventListener('dragover',e=>{const t=target(e);$$('.drop',W.body).forEach(x=>x!==t&&x.classList.remove('drop'));
   if(drag&&t&&t.dataset.k!=='trash'){e.preventDefault();t.classList.add('drop')}else if(drag&&t?.dataset.k==='trash'){e.preventDefault();t.classList.add('drop')}
+  else if(!drag&&dragHas(e,DND_FILES)){e.preventDefault();e.dataTransfer.dropEffect='move';if(t)t.classList.add('drop');else main.classList.add('drag')}
   else if(!drag&&e.dataTransfer.types.includes('Files')){e.preventDefault();main.classList.add('drag')}});
  W.body.addEventListener('dragleave',e=>{if(!W.body.contains(e.relatedTarget))main.classList.remove('drag')});
  W.body.addEventListener('drop',e=>{main.classList.remove('drag');const t=target(e);
   if(drag){e.preventDefault();if(t){if(t.dataset.k==='trash')delMany(drag);else moveMany(drag,t.dataset.fold||(t.dataset.k==='root'?'':t.dataset.k))}drag=null;return}
+  // Files from the Pocket, onto a folder or into the one that is open.
+  if(dragHas(e,DND_FILES)){e.preventDefault();$$('.drop',W.body).forEach(x=>x.classList.remove('drop'));let ids=[];try{ids=JSON.parse(e.dataTransfer.getData(DND_FILES))}catch(x){}
+   const to=t?t.dataset.fold||t.dataset.k:view==='trash'?'trash':cur;if(to==='trash')delMany(ids);else pocketDrop(ids,to==='root'?'':to);return}
   if(e.dataTransfer.files?.length){e.preventDefault();const dest=view==='trash'?'':cur;entriesFrom(e.dataTransfer).then(l=>importEntries(l,dest))}});
  W.onArgs=a=>{if(a?.folder)go(a.folder)};if(args.folder==='trash'){cur='';view='trash'}
  q.oninput=()=>{lim=PART;fk=null;box.scrollTop=0;draw()};on(W,draw,['file','folder']);draw();
