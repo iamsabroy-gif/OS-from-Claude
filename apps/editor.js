@@ -15,7 +15,7 @@ APPS.editor={id:'editor',name:'Text Editor',icon:'edit',bg:'#1f9d6e',w:620,h:480
  let t;const later=()=>{st.textContent='Editing…';count();clearTimeout(t);t=setTimeout(save,500)};
  ta.oninput=later;name.oninput=()=>{later();erun.hidden=!lng()};
  ta.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&lng()){e.preventDefault();erun.click()}});
- on(W,()=>{const c=S.items.get(id);if(!c||c.trashed){closeWin(W);return}load()});
+ on(W,()=>{const c=S.items.get(id);if(!c||c.trashed){closeWin(W);return}load()},['file'],true);
  W.ctx=()=>`File "${name.value}":\n${ta.value}`;W.histId=()=>id;
  const pc=W.onClose;W.onClose=()=>{if(st.textContent==='Editing…'){clearTimeout(t);save()}pc?.()};
  ai.onchange=async()=>{

@@ -55,6 +55,8 @@ async function brwDoc(html,url){
  const sc=d.createElement('script');sc.setAttribute('nonce',nonce);sc.textContent=BRW_FRAME_JS;(d.body||d.documentElement).append(sc);
  return '<!DOCTYPE html>'+d.documentElement.outerHTML}
 
+// Back goes this many pages: each one keeps its whole document in memory.
+const BRW_HIST=10;
 APPS.browser={id:'browser',name:'Browser',icon:'browser',bg:'#1d7a7a',w:900,h:640,render(W,args){
  let hist=[],hi=-1,cur=null,busy=false,frame=null;
  const textView=()=>settings.browserView==='text';
@@ -75,7 +77,7 @@ APPS.browser={id:'browser',name:'Browser',icon:'browser',bg:'#1d7a7a',w:900,h:64
   try{let page;
    if(!isUrl(v))page={kind:'search',q:v,items:await webSearch(v)};
    else{const p=await readHtmlPage(v);page={kind:'page',...p,doc:p.html?await brwDoc(p.html,p.final):''};delete page.html}
-   cur=page;if(push){hist=hist.slice(0,hi+1);hist.push(page);hi=hist.length-1}render()}
+   cur=page;if(push){hist=hist.slice(0,hi+1);hist.push(page);if(hist.length>BRW_HIST)hist.shift();hi=hist.length-1}render()}
   catch(e){show(`<div class="empty">${esc(errText(e))}</div>`)}busy=false};
  $('form',W.body).onsubmit=e=>{e.preventDefault();go(ad.value)};
  $('.bk',W.body).onclick=()=>{if(hi>0){cur=hist[--hi];render()}};

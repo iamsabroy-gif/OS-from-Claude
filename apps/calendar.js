@@ -26,5 +26,5 @@ APPS.cal={id:'cal',name:'Calendar',icon:'cal',bg:'#e04a3a',w:640,h:600,render(W)
  $('.pv',W.body).onclick=()=>{view.setMonth(view.getMonth()-1);draw()};
  $('.nx',W.body).onclick=()=>{view.setMonth(view.getMonth()+1);draw()};
  $('.td',W.body).onclick=()=>{view=new Date();view.setDate(1);sel=today();draw()};
- on(W,()=>{if(!day.contains(document.activeElement))draw()});draw();
+ on(W,()=>{if(!day.contains(document.activeElement))draw()},['event']);draw();
 }};

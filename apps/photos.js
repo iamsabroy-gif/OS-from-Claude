@@ -28,5 +28,5 @@ APPS.photos={id:'photos',name:'Photos',icon:'photos',bg:'#e04a3a',w:780,h:580,re
   if(e.target.closest('.ai')&&!busy){busy=true;draw();try{await tagPhoto(p.id)}catch(err){toast(errText(err),APPS.photos)}busy=false;draw()}});
  q.oninput=draw;
  W.ctx=()=>{const p=open&&S.items.get(open);return p?`Photo "${p.name}": ${p.caption} [${(p.tags||[]).join(', ')}]`:`Photos: ${list().length}`};
- on(W,draw);draw();
+ on(W,draw,['photo']);draw();
 }};

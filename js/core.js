@@ -168,24 +168,39 @@ const enc=new TextEncoder();
 const fmtBytes=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(b<10240?1:0)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
 const KINDS=[['file','Files','#2f7ae5'],['note','Notes','#c88a12'],['task','Tasks','#d6416b'],['event','Events','#e0a020'],['chat','Claude chats','#e0673a'],['chatlog','Past chats','#b4713e'],['memory','Claude memory','#8a5cf6'],['doc','Docs','#2f7ae5'],['sheet','Sheets','#1f9d6e'],['rule','Automations','#e0a020'],['gamestats','Games','#3b3156'],['ver','Version history','#6b675f'],['photo','Photos','#e04a3a'],['wallpaper','Wallpaper','#1f9d6e'],['settings','Settings','#8a5cf6'],['system','System','#8d877d']];
 let usage=null;
+// Each item's size is kept until that item is saved again, so one edit does not re-measure the whole drive.
+const itemSizes=new WeakMap();
+function itemSize(x){let b=itemSizes.get(x);if(b==null){b=x.type==='wallpaper'||x.type==='photo'?(x.data||'').length+300:enc.encode(JSON.stringify(x)).length;itemSizes.set(x,b)}return b}
 function driveUsage(){if(usage)return usage;const by={},n={};KINDS.forEach(([k])=>{by[k]=0;n[k]=0});n.settings=1;
- for(const x of S.items.values()){const b=x.type==='wallpaper'||x.type==='photo'?(x.data||'').length+300:enc.encode(JSON.stringify(x)).length;const k=x.system?'system':x.type==='folder'?'file':(by[x.type]!=null&&x.type!=='settings'?x.type:'file');by[k]+=b;n[k]++}
+ for(const x of S.items.values()){const b=itemSize(x),k=x.system?'system':x.type==='folder'?'file':(by[x.type]!=null&&x.type!=='settings'?x.type:'file');by[k]+=b;n[k]++}
  by.settings=enc.encode(JSON.stringify(settings)).length;
  const used=Object.values(by).reduce((a,b)=>a+b,0);const cap=driveCap();return usage={by,n,used,cap,free:Math.max(0,cap-used)}}
 const diskBar=u=>KINDS.map(([k,,c])=>u.by[k]?`<i style="width:${(u.by[k]/u.cap*100).toFixed(4)}%;background:${c}"></i>`:'').join('');
-let rq;function changed(){usage=null;cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>S.listeners.forEach(fn=>{try{fn()}catch(e){console.error(e)}}))}
-const on=(W,fn)=>{S.listeners.add(fn);const prev=W.onClose;W.onClose=()=>{S.listeners.delete(fn);prev?.()}};
+// ---------- redraw on change ----------
+// changed('note') redraws what shows notes; changed() with no type redraws everything. A listener's `types` lists the item types it shows.
+let rq,dirty=new Set();
+function changed(type='*'){usage=null;dirty.add(type);cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{const d=dirty;dirty=new Set();
+ S.listeners.forEach(fn=>{if(!fn.types||d.has('*')||fn.types.some(t=>d.has(t)))try{fn()}catch(e){console.error(e)}})})}
+// Redraw an app's window when its items change. types: the item types it shows (left out: all of them; []: only changed() with no type).
+// A minimized window, or one on another desktop, waits and catches up in freshWin. always: run even then, for windows that close with their item.
+const winHidden=W=>W.el.classList.contains('min')||W.el.classList.contains('off');
+const on=(W,fn,types,always)=>{const run=()=>{if(!always&&winHidden(W))(W.stale=W.stale||new Set()).add(fn);else{W.stale?.delete(fn);fn()}};run.types=types;
+ S.listeners.add(run);const prev=W.onClose;W.onClose=()=>{S.listeners.delete(run);W.stale=null;prev?.()}};
+function freshWin(W){const s=W.stale;if(!s)return;W.stale=null;s.forEach(fn=>{try{fn()}catch(e){console.error(e)}})}
+// Windows come back in several ways (dock, switcher, desktops, tiling), so watch for it in one place.
+const winSeen=new MutationObserver(l=>l.forEach(m=>{const W=m.target._W;if(W?.stale&&!winHidden(W))freshWin(W)}));
 function persist(x){
+ itemSizes.delete(x);
  if(S.mode==='db'){if(x.system)return;clearTimeout(S.timers[x.id]);SYNC.pend.set(x.id,'set');S.timers[x.id]=setTimeout(()=>dbWrite(x.id),500);syncUI()}else lsSave();
 }
-function put(x){try{verHook(x)}catch(e){}x.updated=Date.now();S.items.set(x.id,x);persist(x);changed();return x}
+function put(x){try{verHook(x)}catch(e){}x.updated=Date.now();S.items.set(x.id,x);persist(x);changed(x.type);return x}
 async function remove(id,hard){
  const x=S.items.get(id);if(!x)return;
  if(x.type==='file'&&!x.system&&!x.trashed&&!hard){put({...x,trashed:Date.now()});return}
  if(x.type==='folder')all('file').filter(f=>f.folder===id).forEach(f=>put({...f,folder:'',trashed:f.trashed||Date.now()}));
  if(x.system){settings.hidden.push(id);saveSettings()}
  else{S.items.delete(id);if(S.mode==='db'){clearTimeout(S.timers[id]);delete S.timers[id];SYNC.pend.set(id,'del');dbWrite(id)}else lsSave()}
- changed();
+ changed(x.type);
 }
 function restore(id){const x=S.items.get(id);if(!x)return;const {trashed,...r}=x;if(r.folder&&!S.items.has(r.folder))r.folder='';put(r)}
 function writeFile(name,content,id,folder){
@@ -210,23 +225,26 @@ async function initStorage(){
   S.db=db;S.col=db.collection('data/users/'+uid);
   $('#store').textContent='Syncing…';
   const t=setTimeout(()=>{if(!S.synced)$('#store').textContent=navigator.onLine?'Sync is slow…':'Offline · saved'},10000);
+  let first=true;
   S.col.onSnapshot(snap=>{
+   const seen=new Set();if(first){first=false;seen.add('*')}
    if(!snap.metadata.fromCache)clearTimeout(t);if(S.mode!=='db')S.mode='db';
    for(const ch of snap.docChanges()){
     const d=ch.doc.data()||{},id=ch.doc.id;
-    if(id==='settings'){if(ch.type!=='removed'){const s={...d};delete s.type;Object.assign(settings,s);applySettings()}continue}
+    if(id==='settings'){if(ch.type!=='removed'){const s={...d};delete s.type;Object.assign(settings,s);applySettings();seen.add('*')}continue}
+    const local=S.items.get(id);if(local)seen.add(local.type);
     if(ch.type==='removed'){S.items.delete(id);continue}
-    const local=S.items.get(id);const busy=S.timers[id]||SYNC.pend.has(id);
+    const busy=S.timers[id]||SYNC.pend.has(id);
     if(local&&busy&&(local.updated||0)>=(d.updated||0))continue;
     if(local&&busy&&ch.type==='modified'&&conflictCopy(local,d)){SYNC.conflicts++;toast((local.name||'A note')+' changed on two devices. Kept both copies.',APPS.files,'Sync')}
     if(local&&busy){clearTimeout(S.timers[id]);delete S.timers[id];SYNC.pend.delete(id)}
-    S.items.set(id,{type:'file',...d,id});
+    S.items.set(id,{type:'file',...d,id});seen.add(d.type||'file');
    }
    loadChat();
-   if(!snap.metadata.fromCache&&!S.synced){S.synced=true;
+   if(!snap.metadata.fromCache&&!S.synced){S.synced=true;seen.add('*');
     for(const x of S.items.values())if(!x.system&&!snap.docs.some(d=>d.id===x.id))persist(x);
     try{localStorage.removeItem(LSK)}catch(e){}deviceSeen();syncFlush()}
-   syncUI();changed();
+   syncUI();seen.forEach(t=>changed(t));
   },()=>{clearTimeout(t);S.mode='local';$('#store').textContent='Saved in this browser';changed()});
  }catch(e){}
 }
@@ -310,7 +328,7 @@ function openApp(id,args={}){
  win.style.left=WA.x+Math.max(8,Math.min((vw-w)/2+cnt*30-60,vw-w-8))+'px';
  win.style.top=Math.max(8,Math.min((vh-h)/2+cnt*26-40,vh-h))+'px';
  const W={key,app,kid,desk:WM.desk,el:win,body:$('.body',win),title:t=>{$('h2',win).textContent=t}};
- W.title(app.name);
+ W.title(app.name);win._W=W;winSeen.observe(win,{attributes:true,attributeFilter:['class']});
  WM.wins.set(key,W);$('#wins').append(win);
  win.addEventListener('pointerdown',()=>focus(W),true);
  $('.c',win).onclick=e=>{e.stopPropagation();closeWin(W)};
@@ -359,6 +377,7 @@ function snapWin(W,zone){const win=W.el;win.classList.remove('min');if(zone==='t
 function cycleWin(dir){const ws=[...WM.wins.values()].filter(w=>w.desk===WM.desk).sort((a,b)=>b.el.style.zIndex-a.el.style.zIndex);if(!ws.length)return;const w=ws.length===1?ws[0]:dir>0?ws[ws.length-1]:ws[1];
  w.el.classList.remove('min');focus(w)}
 function focus(W){
+ if(!winHidden(W))freshWin(W);
  if(WM.top===W&&W.el.classList.contains('top'))return;
  WM.wins.forEach(o=>o.el.classList.remove('top'));
  W.el.style.zIndex=++WM.z;W.el.classList.add('top');WM.top=W;

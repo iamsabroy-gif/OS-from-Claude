@@ -26,5 +26,5 @@ APPS.music={id:'music',name:'Music',icon:'music',bg:'#d6416b',w:520,h:600,render
   raf=a.paused?setTimeout(()=>requestAnimationFrame(loop),400):requestAnimationFrame(loop)};
  loop();const pc=W.onClose;W.onClose=()=>{cancelAnimationFrame(raf);clearTimeout(raf);pc?.()};
  W.ctx=()=>`Music: ${MUSIC.tracks.length} songs added${MUSIC.tracks[MUSIC.i]?', now playing '+MUSIC.tracks[MUSIC.i].name+(a.paused?' (paused)':''):''}`;
- on(W,draw);draw();
+ on(W,draw,[]);draw();
 }};

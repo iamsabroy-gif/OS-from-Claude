@@ -23,5 +23,5 @@ APPS.clock={id:'clock',name:'Clock',icon:'clock',bg:'#2b2926',w:440,h:580,render
   const r=e.target.closest('.timer');if(!r)return;const i=TIMERS.findIndex(x=>x.id===r.dataset.id);if(i<0)return;const t=TIMERS[i];
   if(e.target.closest('.x')){TIMERS.splice(i,1);drawT()}
   if(e.target.closest('.pz')){if(t.paused){t.end=Date.now()+t.left;t.paused=false}else{t.left=t.end-Date.now();t.paused=true}drawT()}});
- on(W,drawT);drawT();live._tick();
+ on(W,drawT,[]);drawT();live._tick();
 }};

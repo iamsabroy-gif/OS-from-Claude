@@ -23,7 +23,7 @@ async function readHtmlPage(url){url=/^https?:\/\//i.test(url)?url:'https://'+ur
  return {url,final:/^https:\/\//.test(final)?final:url,title:fcTitle(r)||url,html,md:html&&md===html?'':md}}
 // A stylesheet's text, so a page's CSS files can be built into it: the artifact cannot load them from the site.
 const cssCache=new Map();
-function readCss(url){if(!cssCache.has(url))cssCache.set(url,fc('firecrawl_scrape',{url,formats:['rawHtml'],maxAge:86400000}).then(r=>{
+function readCss(url){if(!cssCache.has(url)&&cssCache.size>=40)cssCache.delete(cssCache.keys().next().value);if(!cssCache.has(url))cssCache.set(url,fc('firecrawl_scrape',{url,formats:['rawHtml'],maxAge:86400000}).then(r=>{
  for(const v of fcParts(r)){const t=v?.rawHtml??v?.data?.rawHtml;const ct=v?.metadata?.contentType??v?.data?.metadata?.contentType??'';if(typeof t==='string'&&(/css/i.test(ct)||!/^\s*</.test(t)))return t}return ''}).catch(e=>{cssCache.delete(url);return ''}));
  return cssCache.get(url)}
 async function webSearch(q){const r=await fc('firecrawl_search',{query:String(q).slice(0,300),limit:8,sources:['web'],lane:'instant'});return fcResults(r)}

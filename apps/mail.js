@@ -59,5 +59,5 @@ APPS.mail={id:'mail',name:'Mail',icon:'mail',bg:'#d44638',w:920,h:620,render(W,a
  view.oninput=e=>{if(e.target.matches('.ct,.cs,.cb')&&armed){armed=false;const s=$('[data-a=send]',view);if(s)s.textContent='Send';const n=$('.cn',view);if(n)n.textContent=''}};
  W.onArgs=a=>{if(a?.compose){cmp={to:'',subject:'',body:'',...a.compose};armed=false;note='';draw()}};
  W.ctx=()=>thread&&cur?`Reading the email "${thread.subject}" from ${thread.msgs[0]?.from}.`:cmp?'Writing an email.':'Looking at the Gmail inbox.';
- on(W,draw);W.onArgs(args);if(!MAIL.loaded&&!MAIL.busy)refreshMail();else draw();
+ on(W,draw,[]);W.onArgs(args);if(!MAIL.loaded&&!MAIL.busy)refreshMail();else draw();
 }};

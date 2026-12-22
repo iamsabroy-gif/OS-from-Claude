@@ -31,7 +31,7 @@ APPS.brief={id:'brief',name:'Today',icon:'brief',bg:'#e0a020',w:620,h:620,render
  st.onclick=e=>{const b=e.target.closest('[data-o]');if(b)openApp(b.dataset.o)};
  W.body.onclick=e=>{const b=e.target.closest('[data-b],[data-r]');if(!b)return;if(b.dataset.b)settings.brief=b.dataset.b;if(b.dataset.r)settings.remind=+b.dataset.r;saveSettings();draw()};
  W.ctx=()=>'Looking at the Today briefing.';W.onArgs=a=>{if(a?.auto&&S.items.get('brief')?.day!==today())make()};
- on(W,()=>{if(!busy)draw()});draw();W.onArgs(args);
+ on(W,()=>{if(!busy)draw()},['task','event','weather','brief']);draw();W.onArgs(args);
 }};
 function smartSuggest(){const t=today(),out=[],h=new Date().getHours();const late=all('task').filter(x=>!x.done&&x.due&&x.due<t);
  if(h<12)out.push('Give me my morning briefing');if(late[0])out.push(`Help me finish "${late[0].title.slice(0,40)}"`);if(MAIL.unread)out.push(`Summarize my ${MAIL.unread} unread emails`);

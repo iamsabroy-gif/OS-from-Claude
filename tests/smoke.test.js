@@ -648,3 +648,80 @@ test('Browser: draws the page itself, safely; links and forms come back; Text vi
   assert.deepEqual(errors,[]);
   await page.close();
 });
+
+// ---------- redrawing: only what changed, and only what can be seen ----------
+test('A save redraws only the windows that show that kind of item; hidden windows catch up when shown',async()=>{
+  const {page,errors}=await boot();
+  const settle=()=>page.waitForTimeout(150);
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);
+    put({id:'rn',type:'note',body:'First title'});put({id:'rt',type:'task',title:'Buy milk',due:'',done:false,created:1});
+    openApp('tasks');openApp('notes',{noteId:'rn'})});
+  await settle();
+  // Count redraws by watching each list being rebuilt.
+  await page.evaluate(()=>{window.draws={tasks:0,notes:0};for(const [k,s] of [['tasks','.tasks'],['notes','.nl']])
+    new MutationObserver(()=>draws[k]++).observe(__os.WM.wins.get(k).el.querySelector(s),{childList:true})});
+  await page.evaluate(()=>put({...__os.S.items.get('rt'),title:'Buy oat milk'}));await settle();
+  assert.deepEqual(await page.evaluate(()=>draws),{tasks:1,notes:0},'a task save leaves Notes alone');
+  await page.evaluate(()=>{__os.WM.wins.get('notes').el.querySelector('.m').click();draws.notes=0;put({...__os.S.items.get('rn'),body:'Second title'})});await settle();
+  assert.equal(await page.evaluate(()=>draws.notes),0,'a minimized window does not redraw');
+  // It must be up to date the moment it is back, or typing could save old text over new.
+  assert.equal(await page.evaluate(()=>{showWin(__os.WM.wins.get('notes'));return __os.WM.wins.get('notes').el.querySelector('textarea').value}),'Second title');
+  // Another desktop counts as hidden too, and the window list still shows the current title.
+  await page.evaluate(()=>{addDesk();put({...__os.S.items.get('rn'),body:'Third title'})});await settle();
+  assert.match(await page.evaluate(()=>winTitle(__os.WM.wins.get('notes'))),/Third title/);
+  await page.evaluate(()=>{put({...__os.S.items.get('rt'),title:'Buy tea'})});await settle();
+  await page.evaluate(()=>switchDesk(0));await settle();
+  assert.match(await page.evaluate(()=>__os.WM.wins.get('tasks').el.querySelector('.tasks').textContent),/Buy tea/);
+  // A file's editor closes with its file even while it is minimized.
+  await page.evaluate(()=>{put({id:'rf',type:'file',name:'gone.txt',content:'x',folder:''});openApp('editor',{fileId:'rf'}).el.classList.add('min');remove('rf')});await settle();
+  assert.equal(await page.evaluate(()=>__os.WM.wins.has('editor:rf')),false);
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('Storage used stays right after edits, deletes and photos',async()=>{
+  const {page}=await boot();
+  const r=await page.evaluate(()=>{const fresh=()=>{const e=new TextEncoder();let n=e.encode(JSON.stringify(settings)).length;
+      for(const x of __os.S.items.values())n+=x.type==='photo'||x.type==='wallpaper'?(x.data||'').length+300:e.encode(JSON.stringify(x)).length;return n};
+    const out=[];const check=()=>out.push(driveUsage().used-fresh());
+    const f=put({id:'uf',type:'file',name:'u.txt',content:'one',folder:''});check();
+    f.content='a much longer text, changed in place é';put(f);check();
+    put({...f,content:'x'});check();put({id:'up',type:'photo',name:'p',data:'data:image/png;base64,'+'A'.repeat(5000)});check();
+    remove('up');remove('uf',true);check();return out});
+  assert.deepEqual(r,[0,0,0,0,0]);
+  await page.close();
+});
+
+test('Files: a long list is drawn in parts, and selecting, keys and search still reach every file',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{const d=put({id:'dl',type:'folder',name:'Long'});for(let i=0;i<350;i++)put({id:'l'+i,type:'file',name:'Item '+String(i).padStart(3,'0')+'.txt',content:'',folder:d.id});openApp('files',{folder:'dl'})});
+  const w=page.locator('.win.top'),rows=w.locator('tbody tr');
+  await page.waitForTimeout(200);
+  assert.equal(await rows.count(),100);
+  assert.match(await w.locator('.more').textContent(),/250 left/);
+  await w.locator('.flist').evaluate(b=>b.scrollTop=b.scrollHeight);await page.waitForTimeout(200);
+  assert.equal(await rows.count(),200,'scrolling draws more');
+  await page.evaluate(()=>put({...__os.S.items.get('l0'),content:'edited'}));await page.waitForTimeout(150);
+  assert.equal(await rows.count(),200,'a save keeps what was drawn');
+  await rows.nth(199).focus();await page.keyboard.press('ArrowDown');
+  assert.match(await page.evaluate(()=>document.activeElement.textContent),/Item 200/);
+  await page.keyboard.press('End');
+  assert.match(await page.evaluate(()=>document.activeElement.textContent),/Item 349/);
+  await w.locator('.q').fill('item 34');
+  assert.equal(await rows.count(),10,'search looks through every file');
+  await w.locator('.q').fill('');assert.equal(await rows.count(),100);
+  await rows.first().click();await page.keyboard.press(ctrl+'+a');await page.keyboard.press('Delete');await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(()=>[...__os.S.items.values()].filter(x=>/^l\d+$/.test(x.id)&&!x.trashed).length),0,'Ctrl+A takes the rows not drawn yet too');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
+test('Browser: Back keeps the last ten pages',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(async()=>{webSearch=async q=>[{title:q,url:'https://example.com/',desc:''}];const w=openApp('browser');for(let i=1;i<=13;i++){w.onArgs({q:'find '+i});await new Promise(r=>setTimeout(r,15))}});
+  const w=page.locator('.win.top'),back=w.getByRole('button',{name:'Back'});let n=0;
+  while(await back.isEnabled()){await back.click();n++}
+  assert.equal(n,9);assert.equal(await w.locator('.ad').inputValue(),'find 4');
+  assert.deepEqual(errors,[]);
+  await page.close();
+});

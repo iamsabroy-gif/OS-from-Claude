@@ -150,6 +150,7 @@ h1,h2,h3,h4{line-height:1.1}
 .flist table{width:100%;border-collapse:collapse}
 .flist td,.flist th{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}
 .flist th{font-weight:600;color:var(--mut);font-size:13px}
+.flist .more{display:block;margin:12px auto}
 .flist tr.f:hover{background:var(--hov);cursor:pointer}
 .flist .fn{display:flex;gap:10px;align-items:center;font-weight:500}
 .flist .fn svg{width:18px;height:22px;flex:none;color:var(--acc)}

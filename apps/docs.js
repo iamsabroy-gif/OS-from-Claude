@@ -84,5 +84,5 @@ APPS.docs={id:'docs',name:'Docs',icon:'docs',bg:'#2f7ae5',w:900,h:640,render(W,a
  W.ctx=()=>`Document "${tt.value||'Untitled'}":\n${htmlToMd(ed).slice(0,6000)}`;
  W.onArgs=a=>{if(a?.docId)pick(a.docId)};W.histId=()=>cur;
  W.onClose=()=>{if(t){clearTimeout(t);save()}};
- on(W,draw);if(cur)load();draw();
+ on(W,draw,['doc']);if(cur)load();draw();
 }};

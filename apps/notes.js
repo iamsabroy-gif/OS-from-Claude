@@ -46,5 +46,5 @@ APPS.notes={id:'notes',name:'Notes',icon:'notes',bg:'#e0a020',w:780,h:540,render
  W.ctx=()=>`Note "${noteTitle({body:ta.value})}":\n${ta.value}`;W.histId=()=>cur;
  W.onArgs=a=>{if(a?.noteId)pick(a.noteId)};
  W.onClose=()=>{if(t){clearTimeout(t);save()}};
- on(W,draw);draw();if(cur)ta.value=S.items.get(cur)?.body||'',show();
+ on(W,draw,['note']);draw();if(cur)ta.value=S.items.get(cur)?.body||'',show();
 }};

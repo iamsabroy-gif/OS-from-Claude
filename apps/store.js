@@ -39,7 +39,7 @@ APPS.store={id:'store',name:'App Store',icon:'store',bg:'#0f8a8a',w:780,h:600,re
   if(e.target.closest('.dk')){const x=[...dockIds()],k='mini:'+a.id,i=x.indexOf(k);i<0?x.push(k):x.splice(i,1);settings.dock=x;saveSettings()}
   if(e.target.closest('.rm')){if(armed!==a.id){armed=a.id;draw();return}armed=null;const k='mini:'+a.id;if(dockIds().includes(k)){settings.dock=dockIds().filter(x=>x!==k);saveSettings()}remove(a.id)}};
  box.onsubmit=e=>{e.preventDefault();const c=e.target.closest('.appc'),v=$('input',e.target).value.trim();const a=c&&S.items.get(c.dataset.id);if(a&&v)build(v,a)};
- on(W,draw);draw();
+ on(W,draw,['miniapp']);draw();
 }};
 APPS.mini={id:'mini',name:'App',icon:'store',bg:'#0f8a8a',w:640,h:540,multi:true,render(W,args){
  const id=args.appId;let html=null,t;
@@ -56,5 +56,5 @@ APPS.mini={id:'mini',name:'App',icon:'store',bg:'#0f8a8a',w:640,h:540,multi:true
  addEventListener('message',onMsg);
  W.ctx=()=>{const m=S.items.get(id);return `Mini-app "${m?.name}", built from: ${m?.desc}`};
  const pc=W.onClose;W.onClose=()=>{removeEventListener('message',onMsg);pc?.()};
- on(W,load);load();
+ on(W,load,['miniapp'],true);load();
 }};

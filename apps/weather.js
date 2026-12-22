@@ -28,5 +28,5 @@ APPS.weather={id:'weather',name:'Weather',icon:'weather',bg:'#2f8fd9',w:560,h:60
  $('.un',W.body).onclick=e=>{const b=e.target.closest('button');if(b){settings.units=b.dataset.u;saveSettings();draw()}};
  box.onclick=e=>{if(e.target.closest('[data-ask]'))openApp('claude',{prompt:'Look at the weather in the Weather app and tell me briefly what to wear and whether to take an umbrella today.'})};
  W.ctx=()=>{const w=S.items.get('weather');return w?.now?`Weather in ${w.place}: ${w.now.c}°C, ${w.now.desc}, feels like ${w.now.fc}°C. Next days: ${w.days.map(d=>d.date+' '+d.minC+'–'+d.maxC+'°C '+d.desc).join('; ')}`:'No weather loaded'};
- on(W,draw);draw();const w=S.items.get('weather');if(settings.city&&(!w||Date.now()-w.at>1800000))load();
+ on(W,draw,['weather']);draw();const w=S.items.get('weather');if(settings.city&&(!w||Date.now()-w.at>1800000))load();
 }};

@@ -23,7 +23,7 @@ function endTour(){$('#tour')?.classList.remove('on');if(!settings.toured){setti
 addEventListener('resize',()=>{if($('#tour.on'))drawTour()});
 
 S.listeners.add(()=>{const u=driveUsage();$('#disktxt').textContent=fmtBytes(u.free)+' free'});
-S.listeners.add(renderIcons);S.listeners.add(renderWidgets);S.listeners.add(applyWall);
+renderIcons.types=['file','folder'];S.listeners.add(renderIcons);S.listeners.add(renderWidgets);S.listeners.add(applyWall);
 notesLoad();bellUI();initStorage();loadChat();syncUI();
 setTimeout(()=>{LOCK.checked=true},15000);
 const boot=()=>{setTimeout(()=>{$('#boot').classList.add('off');setTimeout(()=>$('#boot').remove(),600)},matchMedia('(prefers-reduced-motion: reduce)').matches?0:250);setTimeout(()=>trashed().filter(f=>Date.now()-f.trashed>30*864e5).forEach(f=>remove(f.id,true)),8000);if(!WM.wins.size)openApp('claude');setTimeout(()=>{if(!settings.toured)startTour();else morningCheck()},3000);setTimeout(remindTick,20000)};

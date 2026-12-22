@@ -56,5 +56,5 @@ APPS.shared={id:'shared',name:'Shared',icon:'shared',bg:'#0f8a8a',w:960,h:660,re
  $$('.stab button',B).forEach(x=>x.classList.toggle('on',x.dataset.t===tab));
  W.ctx=()=>`Shared space. ${SHR.files.size} shared files: ${[...SHR.files.values()].map(f=>f.name).slice(0,30).join(', ')}. Whiteboard has ${SHR.strokes.size} strokes.`;
  const pc=W.onClose;W.onClose=()=>{shrStop();pc?.()};
- on(W,draw);tab==='board'?board():files();people();
+ on(W,draw,['file']);tab==='board'?board():files();people();
 }};

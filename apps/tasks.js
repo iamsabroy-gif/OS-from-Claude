@@ -24,5 +24,5 @@ APPS.tasks={id:'tasks',name:'Tasks',icon:'tasks',bg:'#d6416b',w:480,h:540,render
    catch(err){toast(errText(err),APPS.tasks);b.textContent='✦';b.disabled=false}}
  };
  $('.plan',W.body).onclick=()=>openApp('claude',{prompt:'Look at my tasks and calendar and suggest a simple plan for today. Add any tasks that are missing.'});
- on(W,draw);draw();
+ on(W,draw,['task']);draw();
 }};

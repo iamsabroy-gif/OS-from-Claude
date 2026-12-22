@@ -2,6 +2,8 @@
 // Classic script: shares top-level names with the other files. index.html loads them in a fixed order.
 APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render(W,args){
  let cur=args.folder||'',view='files',armed=null,adding=false,drag=null,sel=new Set(),anchor=null,renaming=null;
+ // Long lists are drawn in parts: `keys` is every row in order, `lim` how many are drawn so far.
+ const PART=100;let keys=[],lim=PART,rowHtml=()=>'';
  W.body.innerHTML=`<div class="setw" style="grid-template-columns:170px minmax(0,1fr)"><nav></nav><div class="fmain"><div class="tb"><button class="btn pri nf">New file</button><button class="btn nd">New folder</button><label class="btn up" style="display:inline-flex;align-items:center">Add files<input type="file" multiple hidden class="fi"></label><label class="btn up upd" style="display:inline-flex;align-items:center">Add folder<input type="file" multiple webkitdirectory hidden class="fdi"></label><input class="inp q" placeholder="Search" aria-label="Search files" style="flex:1;min-width:100px"></div><div class="tb crumb"></div><div class="flist scroll"></div></div></div>`;
  const nav=$('nav',W.body),box=$('.flist',W.body),q=$('.q',W.body),crumb=$('.crumb',W.body),main=$('.fmain',W.body);
  const fmt=t=>t?new Date(t).toLocaleString([], tOpt({month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:undefined})):'System';
@@ -9,7 +11,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
  const navBtn=(k,label,ic,bg)=>`<button data-k="${esc(k)}" class="${(view==='trash'?'trash':cur||'root')===k?'on':''}"><span class="ico" style="width:24px;height:24px;border-radius:7px;background-color:${bg}">${ic}</span>${esc(label)}</button>`;
  const draw=()=>{
   if(document.activeElement?.matches?.('tbody tr')&&box.contains(document.activeElement))box.dataset.kb=1; // keep keyboard focus on the list across redraws
-  if(cur&&!S.items.has(cur))cur='';
+  if(cur&&!S.items.has(cur))cur='';keys=[];
   const tr=trashed();
   nav.innerHTML=navBtn('root','All files',SVG.files,'#2f7ae5')+folders().map(f=>navBtn(f.id,f.name,SVG.folder,'#5b8fd9')).join('')+navBtn('trash',`Trash${tr.length?' ('+tr.length+')':''}`,SVG.trash,'#8d877d');
   const ql=q.value.trim().toLowerCase();
@@ -19,16 +21,23 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   else crumb.innerHTML=cur?`<button class="ib home">All files</button><span class="mut">›</span><b>${esc(folderName(cur))}</b>`:'';
   if(view==='trash'){
    if(!tr.length){box.innerHTML='<div class="empty">The Trash is empty.</div>';return}
-   box.innerHTML='<table><thead><tr><th>Name</th><th>Deleted</th><th></th></tr></thead><tbody>'+tr.map(f=>`<tr tabindex="-1" data-id="${esc(f.id)}"><td><span class="fn">${SVG.doc}${esc(f.name)}</span></td><td class="mut">${esc(fmt(f.trashed))}</td><td style="text-align:right;white-space:nowrap"><button class="btn rs">Restore</button> <button class="btn kill">${armed===f.id?'Delete forever?':'Delete'}</button></td></tr>`).join('')+'</tbody></table>';rove();return}
+   keys=tr.map(f=>f.id);rowHtml=k=>{const f=S.items.get(k);return `<tr tabindex="-1" data-id="${esc(f.id)}"><td><span class="fn">${SVG.doc}${esc(f.name)}</span></td><td class="mut">${esc(fmt(f.trashed))}</td><td style="text-align:right;white-space:nowrap"><button class="btn rs">Restore</button> <button class="btn kill">${armed===f.id?'Delete forever?':'Delete'}</button></td></tr>`};drawRows('Deleted');rove();return}
   const fs=visibleFiles().filter(f=>ql?f.name.toLowerCase().includes(ql):(f.folder||'')===cur);
   const ds=!ql&&!cur?folders():[];
   if(!fs.length&&!ds.length){box.innerHTML=`<div class="empty">${ql?'Nothing matches.':cur?'This folder is empty. Drag files here, upload some, or make a new one.':'No files yet. Make one, upload one, or ask Claude to.'}</div>`;return}
   const opts=`<option value="">Move…</option><option value="/">All files</option>`+folders().map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
-  box.innerHTML='<table><thead><tr><th>Name</th><th>Modified</th><th></th></tr></thead><tbody>'+
-   ds.map(d=>{const n=all('file').filter(f=>f.folder===d.id&&!f.trashed).length;return `<tr class="f fold" tabindex="-1" data-fold="${esc(d.id)}"><td>${renaming===d.id?rnInput(d.name):`<span class="fn">${fico}${esc(d.name)}</span>`}</td><td class="mut">${n} file${n===1?'':'s'}</td><td style="text-align:right"><button class="btn deld">${armed===d.id?(n?'Trash folder and files?':'Delete?'):'Delete'}</button></td></tr>`}).join('')+
-   fs.map(f=>`<tr class="f" tabindex="-1" draggable="${f.system?'false':'true'}" data-id="${esc(f.id)}"><td>${renaming===f.id?rnInput(f.name):`<span class="fn">${SVG.doc}${esc(f.name)}</span>`}${f.bin?`<small class="mut ftype">${esc(binLabel(f))}</small>`:''}${ql&&f.folder?`<small class="mut">in ${esc(folderName(f.folder))}</small>`:''}</td><td class="mut">${esc(fmt(f.updated))}</td><td style="text-align:right;white-space:nowrap">${f.system?'':`<select class="btn mv" aria-label="Move ${esc(f.name)}">${opts}</select> `}<button class="btn del">${armed===f.id?'Delete?':'Delete'}</button></td></tr>`).join('')+'</tbody></table>';rove();markSel();
+  const dir=d=>{const n=all('file').filter(f=>f.folder===d.id&&!f.trashed).length;return `<tr class="f fold" tabindex="-1" data-fold="${esc(d.id)}"><td>${renaming===d.id?rnInput(d.name):`<span class="fn">${fico}${esc(d.name)}</span>`}</td><td class="mut">${n} file${n===1?'':'s'}</td><td style="text-align:right"><button class="btn deld">${armed===d.id?(n?'Trash folder and files?':'Delete?'):'Delete'}</button></td></tr>`};
+  const file=f=>`<tr class="f" tabindex="-1" draggable="${f.system?'false':'true'}" data-id="${esc(f.id)}"><td>${renaming===f.id?rnInput(f.name):`<span class="fn">${SVG.doc}${esc(f.name)}</span>`}${f.bin?`<small class="mut ftype">${esc(binLabel(f))}</small>`:''}${ql&&f.folder?`<small class="mut">in ${esc(folderName(f.folder))}</small>`:''}</td><td class="mut">${esc(fmt(f.updated))}</td><td style="text-align:right;white-space:nowrap">${f.system?'':`<select class="btn mv" aria-label="Move ${esc(f.name)}">${opts}</select> `}<button class="btn del">${armed===f.id?'Delete?':'Delete'}</button></td></tr>`;
+  keys=[...ds,...fs].map(x=>x.id);rowHtml=k=>{const x=S.items.get(k);return x.type==='folder'?dir(x):file(x)};
+  drawRows('Modified');rove();markSel();
   const rn=$('input.rn',box);if(rn){rn.focus();const dot=rn.value.lastIndexOf('.');rn.setSelectionRange(0,dot>0?dot:rn.value.length)}
  };
+ const moreHtml=()=>keys.length>lim?`<button class="btn more">Show more (${keys.length-lim} left)</button>`:'';
+ const drawRows=col=>{const need=Math.max(renaming?keys.indexOf(renaming):-1,fk?keys.indexOf(fk):-1)+1;if(need>lim)lim=Math.ceil(need/PART)*PART;
+  box.innerHTML=`<table><thead><tr><th>Name</th><th>${col}</th><th></th></tr></thead><tbody>${keys.slice(0,lim).map(rowHtml).join('')}</tbody></table>${moreHtml()}`};
+ const grow=(to=lim+PART)=>{if(lim>=keys.length)return;const from=lim;lim=Math.max(lim,to);$('.more',box)?.remove();
+  $('tbody',box).insertAdjacentHTML('beforeend',keys.slice(from,lim).filter(k=>S.items.has(k)).map(rowHtml).join(''));box.insertAdjacentHTML('beforeend',moreHtml());if(view!=='trash')markSel()};
+ box.addEventListener('scroll',()=>{if(lim<keys.length&&box.scrollTop+box.clientHeight>box.scrollHeight-600)grow()},{passive:true});
  const U=[],R=[],nm=id=>S.items.get(id)?.name||'item';
  // Run a change and remember the items it touches so it can be undone. System files are only hidden, so undo un-hides them.
  const act=(label,ids,fn)=>{const before=ids.map(i=>S.items.get(i)).filter(x=>x&&!x.system).map(x=>({...x})),hid=ids.filter(i=>S.items.get(i)?.system);
@@ -67,20 +76,22 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   rs.forEach(x=>x.tabIndex=x===r?0:-1);if(box.dataset.kb){delete box.dataset.kb;r.focus()}};
  box.addEventListener('focusin',e=>{const r=e.target.closest('tbody tr');if(!r)return;fk=rowKey(r);fi=rows().indexOf(r);rows().forEach(x=>x.tabIndex=x===r?0:-1)});
  box.addEventListener('keydown',e=>{const r=e.target.closest('tbody tr');if(!r||e.target!==r)return;
+  if(e.key==='End')grow(keys.length);else if(e.key==='ArrowDown'&&r===rows().at(-1))grow();
   if(arrowNav(e,rows(),{axis:'vertical',wrap:false})){const n=document.activeElement?.closest?.('tbody tr');if(n)pick(n,e.shiftKey?{shiftKey:true}:null);return}
   const k=rowKey(r);
   if(e.key==='F2'){e.preventDefault();startRename(k);return}
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(rows().map(rowKey));markSel();return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(keys);markSel();return}
   if(e.key==='Escape'&&sel.size>1){e.preventDefault();sel=new Set([k]);markSel();return}
-  if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'&&sel.size&&(sel.size>1||!sel.has(k))){e.preventDefault();const rs=rows(),last=rs.filter(x=>sel.has(rowKey(x))).pop();fk=rowKey(rs[rs.indexOf(last)+1])||null;box.dataset.kb=1;delMany([...sel]);return}
+  if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'&&sel.size&&(sel.size>1||!sel.has(k))){e.preventDefault();const last=keys.findLastIndex(x=>sel.has(x));fk=keys[last+1]||null;box.dataset.kb=1;delMany([...sel]);return}
   if(e.key==='Enter'){e.preventDefault();if(view==='trash')return;if(r.dataset.fold){box.dataset.kb=1;fk=null;fi=0;go(r.dataset.fold)}else openApp('editor',{fileId:k})}
-  else if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'){e.preventDefault();fi=rows().indexOf(r);fk=rowKey(rows()[fi+1]||rows()[fi-1]);box.dataset.kb=1;del(k)}});
- const go=k=>{armed=null;adding=false;sel.clear();renaming=null;q.value='';if(k==='trash')view='trash';else{view='files';cur=k==='root'?'':k}draw()};
+  else if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'){e.preventDefault();fi=rows().indexOf(r);fk=keys[fi+1]||keys[fi-1]||null;box.dataset.kb=1;del(k)}});
+ const go=k=>{lim=PART;fk=null;box.scrollTop=0;armed=null;adding=false;sel.clear();renaming=null;q.value='';if(k==='trash')view='trash';else{view='files';cur=k==='root'?'':k}draw()};
  nav.onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.k)};
  crumb.onclick=e=>{if(e.target.closest('.home'))go('root');if(e.target.closest('.cx')){adding=false;draw()}
   if(e.target.closest('.empt')){if(armed!=='empty'){armed='empty';draw();return}armed=null;trashed().forEach(f=>{binForget(f);remove(f.id,true)})}};
  crumb.onsubmit=e=>{e.preventDefault();const v=$('input',crumb).value.trim();if(!v)return;adding=false;cur=ensureFolder(v);view='files';draw()};
  box.onclick=e=>{
+  if(e.target.closest('.more')){const n=lim;grow();rows()[n]?.focus();return}
   const r=e.target.closest('tr');if(!r||e.target.closest('select'))return;
   const id=r.dataset.id,fd=r.dataset.fold;
   if(e.target.closest('.rs')){act(`Restored ${nm(id)}`,[id],()=>restore(id));return}
@@ -125,6 +136,6 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   if(drag){e.preventDefault();if(t){if(t.dataset.k==='trash')delMany(drag);else moveMany(drag,t.dataset.fold||(t.dataset.k==='root'?'':t.dataset.k))}drag=null;return}
   if(e.dataTransfer.files?.length){e.preventDefault();const dest=view==='trash'?'':cur;entriesFrom(e.dataTransfer).then(l=>importEntries(l,dest))}});
  W.onArgs=a=>{if(a?.folder)go(a.folder)};if(args.folder==='trash'){cur='';view='trash'}
- q.oninput=draw;on(W,draw);draw();
+ q.oninput=()=>{lim=PART;fk=null;box.scrollTop=0;draw()};on(W,draw,['file','folder']);draw();
 }};
 function newFile(folder){const n=uniqueName('Untitled.txt');const f=put({id:newId(),type:'file',name:n,content:'',folder:typeof folder==='string'?folder:''});openApp('editor',{fileId:f.id})}

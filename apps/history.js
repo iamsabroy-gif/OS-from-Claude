@@ -33,6 +33,6 @@ APPS.history={id:'history',name:'Version history',icon:'history',bg:'#6b675f',w:
   const vs=versionsOf(cur);if(vs[0])vs[0].made=0;put({...it,...v.data});sel=null;toast('Restored the version from '+new Date(v.at).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})+'. The one before is kept in history.',APPS.history);draw()};
  W.onArgs=a=>{if(a?.id){cur=a.id;sel=null;draw()}};
  W.ctx=()=>{const it=S.items.get(cur);return it?`Version history of "${itemTitle(it)}": ${versionsOf(cur).length} older versions.`:'Version history'};
- on(W,draw);draw();
+ on(W,draw,['file','note','doc','sheet','ver']);draw();
 }};
 setTimeout(()=>{all('ver').forEach(v=>{if(!S.items.has(v.of)&&Date.now()-(v.made||0)>30*864e5)remove(v.id,true)})},20000);

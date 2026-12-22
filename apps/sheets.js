@@ -212,6 +212,6 @@ APPS.sheets={id:'sheets',name:'Sheets',icon:'sheets',bg:'#1f9d6e',w:940,h:620,re
    const c2={...(sh().cells||{})};set.forEach(([k,x])=>{x=String(x??'').slice(0,2000);if(x==='')delete c2[k];else c2[k]=x});if(set.length)setCells(sh(),c2);inp.value='';st.textContent=(v?.note?String(v.note).slice(0,200)+' ':'')+`(${set.length} cell${set.length===1?'':'s'} changed)`}catch(x){st.textContent=errText(x)}busy=false};
  W.ctx=()=>{const s=sh();return s?`Spreadsheet "${s.title}" as CSV:\n${sheetCSV(s).slice(0,5000)}`:''};
  W.onArgs=a=>{if(a?.sheetId){cur=a.sheetId;draw()}};W.histId=()=>cur;
- on(W,draw);draw();
+ on(W,draw,['sheet']);draw();
 }};
 const FN_LIST={SUM:1,AVERAGE:1,MIN:1,MAX:1,COUNT:1,COUNTA:1,ROUND:1,ABS:1,SQRT:1,POWER:1,PRODUCT:1,MEDIAN:1,IF:1,AND:1,OR:1,NOT:1,CONCAT:1,LEN:1,UPPER:1,LOWER:1,TODAY:1,SUMIF:1,COUNTIF:1,IFERROR:1};

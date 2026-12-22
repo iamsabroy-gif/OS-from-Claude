@@ -4,7 +4,8 @@
 // Alt+` lists the windows on this desktop. Alt+Shift+` lists only the front app's windows, on every desktop.
 const SW={on:false,i:0,list:[],app:null};
 const byZ=ws=>ws.sort((a,b)=>b.el.style.zIndex-a.el.style.zIndex);
-const winTitle=w=>w.el.querySelector('header h2')?.textContent||w.app.name;
+// A hidden window may be waiting to redraw, and its title with it.
+const winTitle=w=>{freshWin(w);return w.el.querySelector('header h2')?.textContent||w.app.name};
 const winTag=w=>w.desk!==WM.desk?'Desktop '+(w.desk+1)+(w.el.classList.contains('min')?', minimized':''):w.el.classList.contains('min')?'Minimized':'';
 // An app's windows (as the dock groups them), most recently in front first.
 const appWins=id=>byZ([...WM.wins.values()].filter(w=>dockKeyOf(w)===id));

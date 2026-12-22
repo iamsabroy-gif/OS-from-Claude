@@ -140,5 +140,5 @@ APPS.auto={id:'auto',name:'Automations',icon:'auto',bg:'#e0a020',w:760,h:620,ren
  $('.ad',B).onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();$('.amk',B).click()}};
  W.ctx=()=>'Automations:\n'+rules().map(r=>'- '+r.name+': '+ruleSummary(r)+(r.enabled===false?' (off)':'')).join('\n');
  if(args.edit)edit=normRule(args.edit);
- on(W,draw);draw();drawForm();
+ on(W,draw,['rule']);draw();drawForm();
 }};
