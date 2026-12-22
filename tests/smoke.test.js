@@ -213,6 +213,8 @@ test('dock: one tab stop, arrows move, Shift+F10 opens a menu you can arrow thro
   await page.keyboard.press('ArrowRight');const second=await active(page);
   assert.notEqual(second,first);
   assert.equal(await page.locator('#dock>button[tabindex="0"]').getAttribute('aria-label'),second,'tab stop follows focus');
+  for(const how of ['changed()','saveSettings()','renderDock()']){await page.evaluate(h=>{eval(h);return new Promise(r=>setTimeout(r,80))},how);assert.equal(await active(page),second,how+' keeps the focus')}
+  assert.equal(await page.locator('#dock>button[tabindex="0"]').getAttribute('aria-label'),second);
   await page.keyboard.press('Shift+F10');await page.locator('#ctx.on').waitFor();
   await page.waitForTimeout(50);
   // Items are named as active() names them: a window row by its aria-label, the rest by their text.

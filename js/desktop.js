@@ -8,7 +8,9 @@ function dockKeyOf(w){return w.kid||w.app.id}
 const winName=W=>appOf(dockKeyOf(W))?.name||W.app.name;
 function pinApp(id,on){const x=[...dockIds()];const j=x.indexOf(id);if(on&&j<0)x.push(id);if(!on&&j>=0)x.splice(j,1);settings.dock=x;saveSettings()}
 function renderDock(){
- const d=$('#dock');if(!d)return;d.innerHTML='';const ids=dockIds();
+ const d=$('#dock');if(!d)return;
+ // Someone on the dock with the keyboard stays on the same icon when it is redrawn.
+ const at=d.contains(document.activeElement)?document.activeElement.dataset.dock:null;d.innerHTML='';const ids=dockIds();
  const sb=el('button','dall');sb.innerHTML=`<span class="ico" style="background-color:#6b7280">${SRCH}</span>`;sb.dataset.dock='';sb.dataset.tip='Search apps';sb.setAttribute('aria-label','Search apps');
  sb.onclick=()=>openSpot();sb.oncontextmenu=e=>{e.preventDefault();showCtx(e,[['Search apps',()=>openSpot()],['Dock settings',()=>openApp('set',{page:'appearance'})]])};
  d.append(sb,el('span','sep'));
@@ -38,6 +40,7 @@ function renderDock(){
  };
  ids.forEach(id=>mk(id,true));
  if(runKeys.length){d.append(el('span','sep'));runKeys.forEach(id=>mk(id,false))}
+ if(at!=null)[...d.children].find(b=>b.dataset.dock===at)?.focus({preventScroll:true});
  dockFit();
  document.documentElement.classList.toggle('dock-empty',![...WM.wins.values()].some(w=>w.desk===WM.desk&&!w.el.classList.contains('min')));
 }
