@@ -25,7 +25,7 @@ async function storePicture(f,folder){
 // Loose pictures go to Photos and workbooks to Sheets. What arrives inside a folder, or is dropped on one, stays together in that folder.
 // `at` is where on the desktop it was dropped.
 async function importEntries(list,baseFolder='',at=null){
- let files=0,photos=0,ids=[],skipped=[],big=0,sheetsN=0,smaller=0,lastNote='',why='';const made=new Map(),tops=[];
+ let files=0,photos=0,ids=[],skipped=[],big=0,sheetsN=0,smaller=0,apps=[],lastNote='',why='';const made=new Map(),tops=[];
  const spot=at&&!baseFolder?deskSpots(at.x,at.y):null;
  // Each dropped folder becomes a new one, so it never mixes with a folder that has the same name.
  const fo=path=>{if(!path)return baseFolder;if(made.has(path))return made.get(path);
@@ -42,12 +42,16 @@ async function importEntries(list,baseFolder='',at=null){
     if(keep){const p=await storePicture(f,fo(it.path));if(p.smaller)smaller++;got(p);continue}
     const d=await shrink(f,1400,360000);if(PHOTO_RE.test(d)){const p=put({id:newId('p'),type:'photo',name:String(f.name).slice(0,80),data:d,tags:[],caption:'',created:Date.now()});photos++;if(photos<=12)tagPhoto(p.id).catch(()=>{})}else skipped.push(f.name);continue}
    if(!keep&&/\.xlsx$/i.test(f.name)&&typeof xlsxOpen==='function'){if(f.size>10e6){big++;skipped.push(f.name);continue}const r=await xlsxOpen(f);sheetsN++;lastNote=r.note;continue}
-   if(isTextFile(f)){if(f.size>2*1024*1024){big++;skipped.push(f.name);continue}const content=await f.text();got(put({id:newId(),type:'file',name:uniqueName(String(f.name).slice(0,120)),content,folder:fo(it.path)}));continue}
+   if(isTextFile(f)){if(f.size>2*1024*1024){big++;skipped.push(f.name);continue}const content=await f.text();if(!keep&&apps.length<5&&/\.html?$/i.test(f.name)&&isAppFile(content)){apps.push([content,f.name]);continue}got(put({id:newId(),type:'file',name:uniqueName(String(f.name).slice(0,120)),content,folder:fo(it.path)}));continue}
    try{got(await storeBinary(f,fo(it.path)))}catch(x){skipped.push(f.name);why=x.message}
   }catch(e){skipped.push(f.name);if(keep)why=e.message||''}
  }
  if(spot)saveSettings();
  shown();
+ // App files: ask about each one, once everything else is in.
+ for(const [html,name] of apps){let r=null;try{r=await reviewApp(readApp(html,name),{asFile:true})}catch(e){skipped.push(name);why=e.message}
+  if(r==='file'){got(put({id:newId(),type:'file',name:uniqueName(name.slice(0,120)),content:html,folder:''}));if(spot)saveSettings()}}
+ if(apps.length&&!files&&!photos&&!sheetsN&&!made.size&&!skipped.length)return {ids,files,photos,folders:0,skipped:0};
  const one=tops.length===1&&S.items.get(tops[0]),inside=made.size-1,cnt=(n,w)=>n&&`${n} ${w}${n===1?'':'s'}`;
  const parts=[cnt(files,'file'),cnt(photos,'photo'),sheetsN&&cnt(sheetsN,'workbook')+' to Sheets',!one&&cnt(made.size,'folder')].filter(Boolean);
  const what=one?`the folder ${folderLeaf(one)}${inside?` (${cnt(inside,'folder')} inside)`:''}${parts.length?' with '+parts.join(', '):''}`:parts.join(', ');
@@ -60,7 +64,7 @@ function pickImport(folder,dirs){const i=document.createElement('input');i.type=
 {let depth=0,over=null;const ov=el('div','dropov');ov.innerHTML='<div><b></b><span></span></div>';document.body.append(ov);
  const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files'),fold=e=>e.target.closest?.('#icons .dicon[data-kind=folder]')||null;
  const say=t=>{over?.classList.remove('drop');over=t;t?.classList.add('drop');const d=t&&S.items.get(t.dataset.key.slice(7));
-  $('b',ov).textContent=d?'Drop to put in '+d.name:'Drop files or folders here';$('span',ov).textContent=d?'Everything you drop stays together in this folder.':'A folder keeps everything inside it. Loose pictures go to Photos, Excel workbooks to Sheets.'};
+  $('b',ov).textContent=d?'Drop to put in '+d.name:'Drop files or folders here';$('span',ov).textContent=d?'Everything you drop stays together in this folder.':'A folder keeps everything inside it. Loose pictures go to Photos, Excel workbooks to Sheets, and app files can be installed.'};
  const off=()=>{depth=0;ov.classList.remove('on');say(null);document.documentElement.classList.remove('dnd')};
  say(null);
  addEventListener('dragenter',e=>{if(!hasFiles(e)||LOCK.on)return;depth++;document.documentElement.classList.add('dnd');if(!e.target.closest?.('section.win'))ov.classList.add('on')});

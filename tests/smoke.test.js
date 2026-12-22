@@ -918,3 +918,59 @@ test('Dropping a folder from the computer keeps it whole, lands where it was dro
   await page.locator('.toast .ta',{hasText:'Undo'}).last().click();assert.deepEqual(await tree(),before);
   assert.deepEqual(errors,[]);await page.close();
 });
+
+// ---------- apps from other people ----------
+test('Apps from a file: review before installing, no network, and only the files the person picks',async t=>{
+  const fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'app-'));
+  const hits=[],srv=require('http').createServer((q,r)=>{hits.push(q.url);r.writeHead(200,{'access-control-allow-origin':'*'});r.end('x')});await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+  t.after(()=>{srv.closeAllConnections();srv.close();fs.rmSync(dir,{recursive:true,force:true})});
+  const out=`http://127.0.0.1:${srv.address().port}/`;
+  // The comment tries to swallow whatever is added after <head>.
+  const app=(v,extra='')=>`<!--<head>--><!doctype html><html><head><title>x</title><script type="application/json" id="claude-os-app">{"name":"Work","description":"Reads <b>things</b>","author":"Sam\u202e","version":"${v}","color":"#2f7ae5"}</script></head><body><p id="v">v${v}</p><img src="${out}img"><script>fetch('${out}fetch').catch(()=>{});navigator.sendBeacon&&navigator.sendBeacon('${out}beacon','x');${extra}async function go(){return OS.files.read('budget.txt')}/* OS.ask( */</script></body></html>`;
+  fs.writeFileSync(path.join(dir,'work.html'),app('1.0'));fs.writeFileSync(path.join(dir,'work2.html'),app('2.0'));fs.writeFileSync(path.join(dir,'page.html'),'<h1>Just a page</h1>');
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;saveSettings();
+    put({id:'w0',type:'folder',name:'Work'});put({id:'b1',type:'file',name:'budget.txt',content:'mine',folder:'w0'});put({id:'s1',type:'file',name:'secret.txt',content:'secret',folder:''})});
+  const cdp=await page.context().newCDPSession(page);
+  const drop=async f=>{for(const type of ['dragEnter','dragOver','drop'])await cdp.send('Input.dispatchDragEvent',{type,x:600,y:400,data:{items:[],files:[path.join(dir,f)],dragOperationsMask:1}})};
+  const dlg=page.locator('dialog.osd'),apps=()=>page.evaluate(()=>all('miniapp').map(a=>[a.id,a.name,a.version,a.author]));
+  // Review: nothing is installed until the person says so.
+  await drop('work.html');await dlg.waitFor();
+  const text=await dlg.textContent();assert.match(text,/By Sam · version 1\.0/);assert.match(text,/Reads <b>things<\/b>/);assert.match(text,/Read files that you choose/);assert.match(text,/Ask Claude questions/);assert.doesNotMatch(text,/Gmail/);
+  await page.keyboard.press('Escape');await dlg.waitFor({state:'detached'});assert.equal((await apps()).length,0);
+  await drop('work.html');await dlg.locator('button',{hasText:'Keep as a file'}).click();
+  await page.waitForFunction(()=>[...__os.S.items.values()].some(f=>f.name==='work.html'));assert.equal((await apps()).length,0);
+  await drop('page.html');await page.waitForFunction(()=>[...__os.S.items.values()].some(f=>f.name==='page.html'));assert.equal(await dlg.count(),0,'an ordinary web page is just a file');
+  await drop('work.html');await dlg.locator('button',{hasText:/^Install$/}).click();
+  await page.waitForFunction(()=>__os.WM.top?.app.id==='mini');const [[id]]=await apps();
+  const frame=async()=>{const h=await page.locator('.win.top .mini iframe').elementHandle(),f=await h.contentFrame();await f.waitForFunction(()=>document.querySelector('#v')&&window.OS);return f};
+  let f=await frame();const run=(src)=>f.evaluate(s=>{window.r=undefined;(0,eval)('(async()=>'+s+')()').then(v=>window.r={v},e=>window.r={e:e.message})},src),got=async()=>{await f.waitForFunction(()=>window.r);return f.evaluate(()=>window.r)};
+  // Saving goes to a folder of its own, never to the person's folder or file with the same name.
+  await run("OS.files.write('budget.txt','from the app')");await page.locator('.toast .ta',{hasText:'Allow'}).last().click();assert.equal((await got()).v,true);
+  assert.deepEqual(await page.evaluate(()=>[__os.S.items.get('b1').content,all('file').filter(x=>x.name==='budget.txt').map(x=>folderName(x.folder)).sort()]),['mine',['Work','Work 2']]);
+  await run("OS.files.list()");assert.deepEqual((await got()).v.map(x=>x.folder),['Work 2']);
+  await run("OS.files.read('budget.txt')");assert.equal((await got()).v,'from the app');
+  // Another file: the person is asked, and may say no. After a no, the app cannot open the window again by itself.
+  await run("OS.files.read('secret.txt')");await dlg.waitFor();assert.equal(await dlg.locator('.osq').inputValue(),'secret.txt');await dlg.locator('button',{hasText:"Don't share"}).click();assert.match((await got()).e,/did not share/);
+  await run("OS.files.pick({multiple:true})");await page.locator('.toast .ta',{hasText:'Choose files'}).waitFor();assert.equal(await dlg.count(),0);
+  await page.locator('.toast .ta',{hasText:'Choose files'}).last().click();await dlg.locator('.osq').click();await page.keyboard.type('secret');assert.equal(await dlg.locator('label').count(),1);assert.equal(await page.locator('#spot.on').count(),0);
+  await dlg.locator('label').click();await dlg.locator('button',{hasText:/^Share$/}).click();
+  assert.deepEqual((await got()).v,[{id:'s1',name:'secret.txt',folder:''}]);
+  await run("OS.files.read('s1')");assert.equal((await got()).v,'secret');
+  await run("OS.files.list()");assert.equal((await got()).v.length,2,'not the other budget.txt');
+  // Take it back in Settings.
+  await page.evaluate(()=>openApp('set',{page:'privacy'}));await page.locator('[data-unshare]').click();
+  assert.equal(await page.evaluate(id=>appFiles(id).length,id),1);
+  // Permission given to every file by an older version no longer counts.
+  await page.evaluate(id=>put({...__os.S.items.get(id),perms:{read:true},data:{kept:1},files:['s1']}),id);assert.equal(await page.evaluate(id=>appFiles(id).some(x=>x.id==='b1'),id),false);
+  // Updating keeps the data and drops the access.
+  await drop('work2.html');await dlg.locator('button',{hasText:/^Update$/}).click();
+  assert.deepEqual(await page.evaluate(id=>{const a=__os.S.items.get(id);return [all('miniapp').length,a.version,a.data,a.perms,a.files]},id),[1,'2.0',{kept:1},{},[]]);
+  // A downloaded app and a share code both come back as the same app.
+  assert.deepEqual(await page.evaluate(id=>{const a=__os.S.items.get(id),k=x=>[x.name,x.author,x.version,x.color,x.html===a.html];return [k(readApp(standaloneApp(a))),k(readCode(shareCode(a)))]},id),Array(2).fill(['Work','Sam','2.0','#2f7ae5',true]));
+  // No way out to the network, not even by leaving the page.
+  await page.evaluate(id=>{for(const w of [...__os.WM.wins.values()])closeWin(w);openApp('mini:'+id)},id);await page.waitForTimeout(400);f=await frame();
+  await f.evaluate(u=>{const i=new Image();i.src=u+'img2';const fm=document.createElement('form');fm.action=u+'form';document.body.append(fm);fm.submit();setTimeout(()=>{location.href=u+'leave?secret'},50)},out).catch(()=>{});await page.waitForTimeout(500);
+  assert.deepEqual(hits,[]);
+  assert.deepEqual(errors.filter(e=>!/Content Security Policy|violates|Refused/i.test(e)),[]);await page.close();
+});

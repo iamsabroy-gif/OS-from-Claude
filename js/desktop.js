@@ -62,7 +62,7 @@ addEventListener('keydown',e=>{
 });
 
 // Right-click menu for a file, on the desktop and in Files. extra: items the caller adds (Files adds Move to Trash with undo).
-function fileMenu(f,extra=[]){return [['Open',()=>openApp('editor',{fileId:f.id})],...(f.bin?[]:[['Open in Code',()=>openApp('code',{fileId:f.id})]]),['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
+function fileMenu(f,extra=[]){return [['Open',()=>openApp('editor',{fileId:f.id})],...(f.bin?[]:[['Open in Code',()=>openApp('code',{fileId:f.id})]]),...(!f.bin&&/\.html?$/i.test(f.name)?[['Install as an app…',()=>{try{reviewApp(readApp(f.content,f.name))}catch(e){toast(e.message,APPS.store)}}]]:[]),['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
  ['Duplicate',()=>{const c=put({...f,id:newId(),name:uniqueName(f.name),system:false,updated:Date.now()});toast('Made '+(c?.name||'a copy')+'.',APPS.files)}],
  ...(f.system?[]:[pocketMenu([f.id])]),['Version history',()=>openApp('history',{id:f.id})],...(typeof shareCopy==='function'?[['Copy to the Shared folder',()=>shareCopy(f)]]:[]),
  ['Ask Claude about it',()=>openApp('claude',{prompt:'Look at my file "'+f.name+'" and tell me what is in it in a few lines.'})],...(extra.length?[null,...extra]:f.system?[]:[null,['Move to Trash',()=>{remove(f.id);toast('Moved '+f.name+' to Trash.',APPS.files,null,{label:'Undo',fn:()=>restore(f.id)})}]])]}
@@ -178,7 +178,7 @@ async function pinCheck(pin,stored){stored=String(stored||'');
 function drawLock(){if(!LOCK.on)return;const L=$('#lock'),d=new Date(),nm=(settings.name||'').trim()||'You';
  $('.lt',L).textContent=d.toLocaleTimeString([], tOpt({hour:'numeric',minute:'2-digit'}));$('.ld',L).textContent=d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
  $('.av',L).textContent=nm[0].toUpperCase();$('.av',L).style.background=/^#[0-9a-f]{6}$/i.test(settings.avatar)?settings.avatar:'var(--acc)';$('.ln',L).textContent=nm}
-function lockNow(){if(LOCK.on)return;LOCK.on=true;closeSpot();closeMenus();const L=$('#lock'),has=!!settings.pin;L.classList.add('on');drawLock();
+function lockNow(){if(LOCK.on)return;LOCK.on=true;$$('dialog.osd').forEach(d=>d.close());closeSpot();closeMenus();const L=$('#lock'),has=!!settings.pin;L.classList.add('on');drawLock();
  $('.lf',L).hidden=!has;$('.lu',L).hidden=has;$('.lm',L).textContent=has?'':'No PIN set. You can add one in Settings, Profile and lock.';
  voice.state==='listening'&&dict?.stop?.().catch(()=>{});setTimeout(()=>(has?$('input',L):$('.lu',L)).focus(),60)}
 function unlock(){LOCK.on=false;$('#lock').classList.remove('on');lastAct=Date.now()}
