@@ -21,7 +21,7 @@ const MENUS={
    ['Left half',g(()=>snapWin(W,'l')),'Ctrl Alt ←'],['Right half',g(()=>snapWin(W,'r')),'Ctrl Alt →'],['Tile all windows',g(tileAll),'Ctrl Alt T'],null,
    ['Show all windows',ws.length?()=>openOverview():null,'Ctrl Alt O'],['New desktop',WM.ndesk<4?addDesk:null,'Ctrl Alt D'],
    ...(ws.length?[null,...ws.slice(0,12).map(w=>[(w===W?'✓ ':'')+winTitle(w)+(winTag(w)?' ('+winTag(w)+')':''),()=>showWin(w)])]:[])]},
- help(W){return [...(W?[[W.app.name+' help',()=>openApp('help',{topic:W.app.id}),'F1']]:[]),['Claude OS help',()=>openApp('help',{topic:'start'})],['Keyboard shortcuts',()=>openKeys(),'?'],['Take the tour',()=>startTour()],null,['Ask Claude',()=>openApp('claude'),'Ctrl Alt Space']]}
+ help(W){return [...(W?[[winName(W)+' help',()=>openApp('help',{topic:W.app.id}),'F1']]:[]),['Claude OS help',()=>openApp('help',{topic:'start'})],['Keyboard shortcuts',()=>openKeys(),'?'],['Take the tour',()=>startTour()],null,['Ask Claude',()=>openApp('claude'),'Ctrl Alt Space']]}
 };
 const mbOpen=()=>$('#ctx').classList.contains('on')&&String($('#ctx').dataset.for).startsWith('bar:')?$('#ctx').dataset.for.slice(4):'';
 function openMenu(b,focusIn){

@@ -42,7 +42,7 @@ function deskSpots(x,y){const box=$('#icons').getBoundingClientRect(),{cols,rows
  $$('#icons .dicon').forEach(b=>used.add(Math.round(parseFloat(b.style.right)/DESK_CELL.w)+','+Math.round(parseFloat(b.style.top)/DESK_CELL.h)));
  let c=Math.max(0,Math.min(cols-1,Math.floor((box.right-x)/DESK_CELL.w))),r=Math.max(0,Math.min(rows-1,Math.floor((y-box.top)/DESK_CELL.h)));
  return key=>{for(let i=0;i<cols*rows;i++){const k=c+','+r,at=[c,r];if(++r>=rows){r=0;c=(c+1)%cols}if(!used.has(k)){used.add(k);settings.deskPos={...(settings.deskPos||{}),[key]:at};return}}}}
-function deskOpen(it){if(it.kind==='app')openApp(it.app.id);else if(it.kind==='folder')openApp('files',{folder:it.item.id});else if(it.kind==='trash')openApp('files',{folder:'trash'});else openApp('editor',{fileId:it.item.id})}
+function deskOpen(it){if(it.kind==='app')openApp(it.app.id);else if(it.kind==='folder')openApp('files',{folder:it.item.id});else if(it.kind==='trash')openApp('files',{folder:'trash'});else openFile(it.item.id)}
 function deskTrash(it){if(it.kind==='app')return deskApp(it.app.id,false);if(it.kind!=='file'&&it.kind!=='folder')return;const x=it.item;if(x.system){settings.hidden=[...settings.hidden,x.id];saveSettings();toast('Hid '+x.name+'.',APPS.files,null,{label:'Undo',fn:()=>{settings.hidden=settings.hidden.filter(i=>i!==x.id);saveSettings()}});return}
  const ids=[x.id,...(x.type==='folder'?folderAll(x.id):[])],before=ids.map(i=>({...S.items.get(i)}));remove(x.id);
  toast(`Moved ${x.name} to Trash.`,APPS.files,null,{label:'Undo',fn:()=>before.forEach(b=>put(b))})}

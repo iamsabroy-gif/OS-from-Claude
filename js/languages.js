@@ -21,7 +21,7 @@ function applyLang(){
  $$('#widgets .wg h4>span:first-child').forEach(s=>{if(!s.dataset.en)s.dataset.en=s.textContent;s.textContent=tr(s.dataset.en)});
  const q=$('#spotq');if(q){if(!q.dataset.en)q.dataset.en=q.placeholder;q.placeholder=L==='en'?q.dataset.en:tr('SEARCH')}
  WM.wins.forEach(w=>{if(w.app.id!=='mini'&&$('h2',w.el).textContent===w.app.en)w.title(w.app.name)});
- if(WM.top)$('#appname').textContent=WM.top.app.name;
+ if(WM.top)$('#appname').textContent=winName(WM.top);
  renderDock();
 }
 const langSys=()=>settings.lang&&settings.lang!=='en'&&LANG_NAME[settings.lang]?`\nThe user chose ${LANG_NAME[settings.lang]} as their language: always reply in ${LANG_NAME[settings.lang]}, unless they write to you in another language.`:'';

@@ -87,7 +87,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(keys);markSel();return}
   if(e.key==='Escape'&&sel.size>1){e.preventDefault();sel=new Set([k]);markSel();return}
   if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'&&sel.size&&(sel.size>1||!sel.has(k))){e.preventDefault();const last=keys.findLastIndex(x=>sel.has(x));fk=keys[last+1]||null;box.dataset.kb=1;delMany([...sel]);return}
-  if(e.key==='Enter'){e.preventDefault();if(view==='trash')return;if(r.dataset.fold){box.dataset.kb=1;fk=null;fi=0;go(r.dataset.fold)}else openApp('editor',{fileId:k})}
+  if(e.key==='Enter'){e.preventDefault();if(view==='trash')return;if(r.dataset.fold){box.dataset.kb=1;fk=null;fi=0;go(r.dataset.fold)}else openFile(k)}
   else if((e.key==='Delete'||e.key==='Backspace')&&view!=='trash'){e.preventDefault();fi=rows().indexOf(r);fk=keys[fi+1]||keys[fi-1]||null;box.dataset.kb=1;del(k)}});
  const go=k=>{lim=PART;fk=null;box.scrollTop=0;armed=null;adding=false;sel.clear();renaming=null;q.value='';if(k==='trash')view='trash';else{view='files';cur=k==='root'?'':k}draw()};
  nav.onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.k)};
@@ -103,7 +103,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
   if(e.target.closest('.del,.deld')){const k=id||fd;if(armed!==k){armed=k;draw();return}armed=null;del(k);return}
   if(e.target.closest('input.rn,select'))return;
   const was=sel.size===1&&sel.has(id||fd);pick(r,e);if(e.ctrlKey||e.metaKey||e.shiftKey)return;
-  if(e.detail>=2||settings.clickOpen==='single'||innerWidth<900){if(fd)return go(fd);if(id&&view!=='trash')openApp('editor',{fileId:id});return}
+  if(e.detail>=2||settings.clickOpen==='single'||innerWidth<900){if(fd)return go(fd);if(id&&view!=='trash')openFile(id);return}
   // A second, slower click on the name of the selected item renames it.
   if(was&&e.target.closest('.fn')&&view!=='trash'){clearTimeout(box._rn);box._rn=setTimeout(()=>{if(sel.size===1&&sel.has(id||fd))startRename(id||fd)},550)}
  };
@@ -112,7 +112,7 @@ APPS.files={id:'files',name:'Files',icon:'files',bg:'#2f7ae5',w:760,h:500,render
  W.body.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select'))return;const r=e.target.closest('tbody tr');e.preventDefault();e.stopPropagation();
   const id=r?.dataset.id,fd=r?.dataset.fold;if(r){if(!sel.has(rowKey(r)))pick(r);r.focus()}
   if(r&&sel.size>1&&view!=='trash'){const ks=[...sel],fids=ks.filter(k=>S.items.get(k)?.type==='file');
-   return showCtx(e,[[`Open ${fids.length} file${fids.length===1?'':'s'}`,()=>fids.slice(0,8).forEach(i=>openApp('editor',{fileId:i}))],...(fids.length?[pocketMenu(fids)]:[]),null,['Move to All files',()=>moveMany(fids,'')],...folders().slice(0,8).map(d=>['Move to '+d.name,()=>moveMany(fids,d.id)]),null,[`Move ${ks.length} items to Trash`,()=>delMany(ks)]])}
+   return showCtx(e,[[`Open ${fids.length} file${fids.length===1?'':'s'}`,()=>fids.slice(0,8).forEach(i=>openFile(i))],...(fids.length?[pocketMenu(fids)]:[]),null,['Move to All files',()=>moveMany(fids,'')],...folders().slice(0,8).map(d=>['Move to '+d.name,()=>moveMany(fids,d.id)]),null,[`Move ${ks.length} items to Trash`,()=>delMany(ks)]])}
   if(r&&sel.size>1&&view==='trash'){const ks=[...sel];return showCtx(e,[[`Restore ${ks.length} items`,()=>act(`Restored ${ks.length} items`,ks,()=>ks.forEach(k=>restore(k)))],null,[`Delete ${ks.length} forever`,()=>ks.forEach(k=>{binForget(S.items.get(k));remove(k,true)})]])}
   if(id&&view==='trash')return showCtx(e,[['Restore',()=>act(`Restored ${nm(id)}`,[id],()=>restore(id))],null,['Delete forever',()=>{binForget(S.items.get(id));remove(id,true)}]]);
   if(id){const f=S.items.get(id);if(f)showCtx(e,fileMenu(f,[...(f.system?[]:[['Rename (F2)',()=>startRename(id)]]),[f.system?'Hide (Delete)':'Move to Trash (Delete)',()=>del(id)]]));return}

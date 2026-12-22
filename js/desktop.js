@@ -4,6 +4,8 @@ const DOCK=['claude','files','notes','browser','set'];
 const dockIds=()=>{const d=Array.isArray(settings.dock)?settings.dock.filter(k=>appOf(k)):[];return d.length?[...new Set(d)]:DOCK.filter(k=>APPS[k])};
 const SRCH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
 function dockKeyOf(w){return w.kid||w.app.id}
+// The name of the app in a window: an installed app's own name, not the frame it runs in.
+const winName=W=>appOf(dockKeyOf(W))?.name||W.app.name;
 function pinApp(id,on){const x=[...dockIds()];const j=x.indexOf(id);if(on&&j<0)x.push(id);if(!on&&j>=0)x.splice(j,1);settings.dock=x;saveSettings()}
 function renderDock(){
  const d=$('#dock');if(!d)return;d.innerHTML='';const ids=dockIds();
@@ -62,7 +64,7 @@ addEventListener('keydown',e=>{
 });
 
 // Right-click menu for a file, on the desktop and in Files. extra: items the caller adds (Files adds Move to Trash with undo).
-function fileMenu(f,extra=[]){return [['Open',()=>openApp('editor',{fileId:f.id})],...(f.bin?[]:[['Open in Code',()=>openApp('code',{fileId:f.id})]]),...(!f.bin&&/\.html?$/i.test(f.name)?[['Install as an app…',()=>{try{reviewApp(readApp(f.content,f.name))}catch(e){toast(e.message,APPS.store)}}]]:[]),['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
+function fileMenu(f,extra=[]){return [['Open',()=>openFile(f.id)],['Open with…',()=>openWithDialog(f)],...(f.bin?[]:[['Open in Code',()=>openApp('code',{fileId:f.id})]]),...(!f.bin&&/\.html?$/i.test(f.name)?[['Install as an app…',()=>{try{reviewApp(readApp(f.content,f.name))}catch(e){toast(e.message,APPS.store)}}]]:[]),['Show in Files',()=>openApp('files',{folder:f.folder||''})],null,
  ['Duplicate',()=>{const c=put({...f,id:newId(),name:uniqueName(f.name),system:false,updated:Date.now()});toast('Made '+(c?.name||'a copy')+'.',APPS.files)}],
  ...(f.system?[]:[pocketMenu([f.id])]),['Version history',()=>openApp('history',{id:f.id})],...(typeof shareCopy==='function'?[['Copy to the Shared folder',()=>shareCopy(f)]]:[]),
  ['Ask Claude about it',()=>openApp('claude',{prompt:'Look at my file "'+f.name+'" and tell me what is in it in a few lines.'})],...(extra.length?[null,...extra]:f.system?[]:[null,['Move to Trash',()=>{remove(f.id);toast('Moved '+f.name+' to Trash.',APPS.files,null,{label:'Undo',fn:()=>restore(f.id)})}]])]}
@@ -107,7 +109,7 @@ function drawSpot(){
   ...chat.msgs.filter(m=>m.content&&m.content!=='Thinking…'&&String(m.content).toLowerCase().includes(q)).slice(-3).map(m=>({label:m.role==='user'?'You asked Claude':'Claude said',sub:snip(m.content),kind:'Chat',ico:tile(APPS.claude),go:()=>openApp('claude')})),
   ...all('note').filter(n=>String(n.body||'').toLowerCase().includes(q)).slice(0,4).map(n=>({label:noteTitle(n),sub:snip(n.body),kind:'Note',ico:tile(APPS.notes),go:()=>openApp('notes',{noteId:n.id})})),
   ...folders().filter(f=>f.name.toLowerCase().includes(q)).map(f=>({label:f.name,kind:'Folder',ico:tile(APPS.files),go:()=>openApp('files',{folder:f.id})})),
-  ...visibleFiles().filter(f=>f.name.toLowerCase().includes(q)||String(f.content).toLowerCase().includes(q)).slice(0,6).map(f=>({label:f.name,sub:f.name.toLowerCase().includes(q)?'':snip(f.content),kind:'File',ico:`<span class="ico" style="background:var(--win2);color:var(--acc)">${SVG.doc}</span>`,go:()=>openApp('editor',{fileId:f.id})})),
+  ...visibleFiles().filter(f=>f.name.toLowerCase().includes(q)||String(f.content).toLowerCase().includes(q)).slice(0,6).map(f=>({label:f.name,sub:f.name.toLowerCase().includes(q)?'':snip(f.content),kind:'File',ico:`<span class="ico" style="background:var(--win2);color:var(--acc)">${SVG.doc}</span>`,go:()=>openFile(f.id)})),
   ...all('photo').filter(p=>[p.name,p.caption,...(p.tags||[])].join(' ').toLowerCase().includes(q)).slice(0,4).map(p=>({label:p.caption||p.name,sub:(p.tags||[]).join(', '),kind:'Photo',ico:tile(APPS.photos),go:()=>openApp('photos')})),
   ...(isUrl(q)?[{label:'Open '+sq.value.trim(),kind:'Web',ico:tile(APPS.browser),go:()=>openApp('browser',{url:sq.value.trim()})}]:[{label:'Search the web for '+sq.value.trim(),kind:'Web',ico:tile(APPS.browser),go:()=>openApp('browser',{q:sq.value.trim()})}]),
   ...all('task').filter(t=>t.title.toLowerCase().includes(q)).slice(0,4).map(t=>({label:t.title,kind:'Task',ico:tile(APPS.tasks),go:()=>openApp('tasks')})),

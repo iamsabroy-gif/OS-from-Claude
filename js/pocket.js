@@ -50,7 +50,7 @@ new MutationObserver(()=>{if(!$('#pk').classList.contains('on')){$('#pkb').class
 watchOpen($('#pk'),()=>focusables($('#pk'))[0]);
 $('#pk').addEventListener('click',e=>{const li=e.target.closest('li'),k=e.target.closest('[data-k]')?.dataset.k;
  if(e.target.closest('.pkx'))return pocketTake([li.dataset.id]);
- if(e.target.closest('.pkf')){const id=li.dataset.id;if(e.detail===2){closeMenus();openApp('editor',{fileId:id});return}PK.sel.has(id)?PK.sel.delete(id):PK.sel.add(id);drawPocket();return}
+ if(e.target.closest('.pkf')){const id=li.dataset.id;if(e.detail===2){closeMenus();openFile(id);return}PK.sel.has(id)?PK.sel.delete(id):PK.sel.add(id);drawPocket();return}
  if(k==='clear'){const held=[...(settings.pocket||[])];pocketSet([]);toast('The Pocket is empty. The files are still in their folders.',APPS.files,'Pocket',{label:'Undo',fn:()=>pocketSet([...held,...(settings.pocket||[])])});return}
  if(k==='cancel'){PK.naming=false;drawPocket();$('[data-k=to]',$('#pk'))?.focus()}});
 $('#pk').addEventListener('change',e=>{if(e.target.dataset.k!=='to')return;const v=e.target.value;if(!v)return;

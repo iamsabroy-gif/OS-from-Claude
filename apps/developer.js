@@ -24,6 +24,12 @@ An app sees its own folder and the files the user picked for it, and nothing els
 - \`await OS.files.list()\` returns the files the app can see.
 - \`await OS.files.write(name, text)\` saves a text file in the app's own folder (asks the user once). It cannot change files outside that folder.
 
+## Opening files
+Say which file types the app opens in its description tag (see Sharing), and it shows up under **Open with…** for those files. The user can also make it the app that always opens them.
+- \`OS.onOpen(file => …)\` runs when a file is opened with the app. \`file\` is \`{id, name, folder, type}\`, and the app may read it straight away with \`OS.files.read(file.id)\`. Each file gets its own window.
+- \`OS.files.read\` returns text when \`type\` is \`text/plain\`, and an \`ArrayBuffer\` for anything else, like a PDF or a picture.
+- \`await OS.files.save(id, text)\` saves changes to a text file the app can read. The user is asked once for each file.
+
 ## Tasks (asks the user once each)
 - \`await OS.tasks.list()\` and \`await OS.tasks.add(title)\`.
 
@@ -42,9 +48,11 @@ Calls that need permission show the user an Allow button the first time. If they
 
 To make an app file by hand, describe the app in a tag that Claude OS looks for:
 
+\`opens\` is optional: list file types, or \`"*"\` for any file.
+
 \`\`\`html
 <script type="application/json" id="claude-os-app">
-{"name": "Quote of the day", "description": "One quote every morning", "author": "Your name", "version": "1.0", "color": "#2f7ae5"}
+{"name": "Quote of the day", "description": "One quote every morning", "author": "Your name", "version": "1.0", "color": "#2f7ae5", "opens": ["csv", "tsv"]}
 </script>
 \`\`\`
 
@@ -87,12 +95,12 @@ const DEV_TEMPLATE=`<!doctype html>
 </body></html>`;
 function miniBoot(m){const dark=settings.theme==='dark'||(settings.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
  // The app's own rules come first, before anything it contains: no network, and no sending forms anywhere.
- return `<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;connect-src data: blob:;worker-src blob:;form-action 'none';base-uri 'none'"><script>(()=>{let d=${JSON.stringify(m.data??null).replace(/</g,'\\u003c')};let n=0;const w=new Map();const p=x=>parent.postMessage(Object.assign({__cos:1},x),'*');
-addEventListener('message',e=>{if(e.source!==parent)return;const x=e.data;if(!x||x.__cosr!==1)return;const k=w.get(x.req);if(!k)return;w.delete(x.req);x.ok?k[0](x.value):k[1](new Error(String(x.error||'That did not work.')))});
+ return `<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;connect-src data: blob:;worker-src blob:;form-action 'none';base-uri 'none'"><script>(()=>{let d=${JSON.stringify(m.data??null).replace(/</g,'\\u003c')};let n=0,of=null,oh=null;const w=new Map();const p=x=>parent.postMessage(Object.assign({__cos:1},x),'*');
+addEventListener('message',e=>{if(e.source!==parent)return;const x=e.data;if(x&&x.__cosr===2){if('data' in x)d=x.data;if(x.open){of=x.open;if(oh)oh(of)}return}if(!x||x.__cosr!==1)return;const k=w.get(x.req);if(!k)return;w.delete(x.req);x.ok?k[0](x.value):k[1](new Error(String(x.error||'That did not work.')))});
 const rq=(op,args)=>new Promise((res,rej)=>{const id=++n;w.set(id,[res,rej]);p({req:id,op,args:args||{}})});
-window.OS=Object.freeze({version:'3.0',load:()=>d==null?null:JSON.parse(JSON.stringify(d)),save:v=>{d=v==null?null:JSON.parse(JSON.stringify(v));p({save:d})},notify:x=>p({notify:String(x).slice(0,200)}),
+window.OS=Object.freeze({version:'3.0',load:()=>d==null?null:JSON.parse(JSON.stringify(d)),save:v=>{d=v==null?null:JSON.parse(JSON.stringify(v));p({save:d})},notify:x=>p({notify:String(x).slice(0,200)}),onOpen:f=>{oh=f;if(of)setTimeout(()=>oh(of),0)},
 theme:()=>({dark:${dark},accent:${JSON.stringify(settings.acc)}}),open:a=>rq('open',{app:String(a)}),ask:t=>rq('ask',{prompt:String(t)}),
-files:Object.freeze({pick:o=>rq('files.pick',{multiple:!!(o&&o.multiple)}),list:()=>rq('files.list'),read:name=>rq('files.read',{name:String(name)}),write:(name,text)=>rq('files.write',{name:String(name),text:String(text)})}),
+files:Object.freeze({pick:o=>rq('files.pick',{multiple:!!(o&&o.multiple)}),list:()=>rq('files.list'),read:name=>rq('files.read',{name:String(name)}),write:(name,text)=>rq('files.write',{name:String(name),text:String(text)}),save:(id,text)=>rq('files.save',{name:String(id),text:String(text)})}),
 tasks:Object.freeze({list:()=>rq('tasks.list'),add:title=>rq('tasks.add',{title:String(title)})}),
 gmail:Object.freeze({search:(query,max)=>rq('gmail.search',{query:String(query||''),max}),read:id=>rq('gmail.read',{id:String(id)})}),calendar:Object.freeze({list:(from,to)=>rq('calendar.list',{from,to})}),drive:Object.freeze({save:(name,text)=>rq('drive.save',{name:String(name),text:String(text)})})})})()<\/script>`}
 const MINI_PERM={ask:'claude','files.write':'write','tasks.list':'tasks','tasks.add':'addtask'};
@@ -106,7 +114,7 @@ const miniBusy=new Set();
 async function miniReq(m,x,fr){const reply=(ok,v)=>{try{fr.contentWindow?.postMessage(ok?{__cosr:1,req:x.req,ok:true,value:v}:{__cosr:1,req:x.req,ok:false,error:String(v)},'*')}catch(e){}};
  try{const op=String(x.op||''),a=x.args&&typeof x.args==='object'?x.args:{};
   if(op==='open'){const id=String(a.app||'');if(!APPS[id]||id==='mini'||id==='editor')throw new Error('No app called '+id);openApp(id);return reply(true,true)}
-  if(op==='files.pick'||op==='files.list'||op==='files.read')return reply(true,await appFileOp(m,op,a,fr));
+  if(op==='files.pick'||op==='files.list'||op==='files.read'||op==='files.save')return reply(true,await appFileOp(m,op,a,fr));
   const perm=MINI_PERM[op];if(!perm)throw new Error('Unknown request '+op);
   if(!await miniPerm(m,perm))throw new Error('The user did not allow this.');
   if(['gmail','calendar','drive'].includes(perm))return reply(true,await miniConn(op,a));
@@ -123,11 +131,11 @@ APPS.dev={id:'dev',name:'Developer',icon:'dev',bg:'#1a1917',w:960,h:660,render(W
   if(tab==='docs'){b.innerHTML=`<div class="md dvdoc">${mdRender(OS_API_MD)}</div>`;return}
   b.innerHTML=`<div class="dvp"><div class="dvl"><textarea class="ed dvc" spellcheck="false" aria-label="App code"></textarea><div class="tb"><button class="btn pri dvi">Install and open</button><button class="btn dvs">Copy share code</button><button class="btn dvf">Save as an app file</button><button class="btn dvr">Start over</button><span class="mut dvm" aria-live="polite" style="font-size:13px"></span></div></div><div class="dvr2"><div class="mut" style="font-size:12px;padding:4px 8px">Preview (no OS access)</div><iframe sandbox="allow-scripts" title="Preview"></iframe></div></div>`;
   const ta=$('.dvc',b),fr=$('iframe',b),msg=t=>{$('.dvm',b).textContent=t};ta.value=code;
-  const stub=`<script>window.OS=Object.freeze({version:'3.0',load:()=>null,save:()=>{},notify:t=>console.log(t),theme:()=>({dark:false,accent:${JSON.stringify(settings.acc)}}),open:()=>Promise.resolve(),ask:()=>Promise.reject(new Error('Install the app to ask Claude.')),files:{pick:()=>Promise.resolve([]),list:()=>Promise.resolve([]),read:()=>Promise.reject(new Error('Install the app first.')),write:()=>Promise.reject(new Error('Install the app first.'))},tasks:{list:()=>Promise.resolve([]),add:()=>Promise.reject(new Error('Install the app first.'))}})<\/script>`;
+  const stub=`<script>window.OS=Object.freeze({version:'3.0',load:()=>null,save:()=>{},notify:t=>console.log(t),onOpen:()=>{},theme:()=>({dark:false,accent:${JSON.stringify(settings.acc)}}),open:()=>Promise.resolve(),ask:()=>Promise.reject(new Error('Install the app to ask Claude.')),files:{pick:()=>Promise.resolve([]),list:()=>Promise.resolve([]),read:()=>Promise.reject(new Error('Install the app first.')),write:()=>Promise.reject(new Error('Install the app first.')),save:()=>Promise.reject(new Error('Install the app first.'))},tasks:{list:()=>Promise.resolve([]),add:()=>Promise.reject(new Error('Install the app first.'))}})<\/script>`;
   const prev=()=>{fr.srcdoc=/<head[^>]*>/i.test(code)?code.replace(/<head[^>]*>/i,x=>x+stub):stub+code};prev();
   ta.oninput=()=>{code=ta.value;try{localStorage.setItem('claude-os-devcode',code)}catch(e){}clearTimeout(t);t=setTimeout(prev,500)};
   ta.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();(document.execCommand('insertText',false,'  ')||ta.setRangeText('  ',ta.selectionStart,ta.selectionEnd,'end'));ta.oninput()}};
-  const inst=()=>{let info={};try{const x=readApp(code);info={...(x.author&&{author:x.author}),...(x.version&&{version:x.version})}}catch(e){}const name=((code.match(/<title>([^<]{1,40})<\/title>/i)||[])[1]||'My app').trim().slice(0,24);const prevA=all('miniapp').find(a=>a.name===name&&a.dev);
+  const inst=()=>{let info={};try{const x=readApp(code);info={...(x.author&&{author:x.author}),...(x.version&&{version:x.version}),opens:x.opens}}catch(e){}const name=((code.match(/<title>([^<]{1,40})<\/title>/i)||[])[1]||'My app').trim().slice(0,24);const prevA=all('miniapp').find(a=>a.name===name&&a.dev);
    return put({...(prevA||{id:newId('a'),type:'miniapp',data:null,created:Date.now(),color:'#1a1917'}),...info,dev:true,name,desc:'Made in the Developer app',html:code.replace(APP_TAG,'').slice(0,APP_MAX)})};
   $('.dvi',b).onclick=()=>{const a=inst();openApp('mini:'+a.id);msg('Installed as '+a.name+'.')};
   $('.dvs',b).onclick=()=>{const a=inst();const c=shareCode(a);navigator.clipboard?.writeText(c).then(()=>msg('Share code copied.'),()=>{ta.value=c;msg('Copy the code from the box, then press Start over.')})};

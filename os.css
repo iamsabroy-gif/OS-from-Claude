@@ -790,3 +790,5 @@ html.dnd #toasts,html.dnd #toasts *{pointer-events:none}html.dnd #toasts{opacity
 .pfs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px}
 .pf{display:inline-flex;align-items:center;background:var(--track);border-radius:8px;padding:2px 2px 2px 9px}.pf button{background:none;border:0;padding:3px 7px;border-radius:6px;font-size:12px}.pf button:hover{background:var(--hov)}
 .osd input[type=checkbox],.osd input[type=radio]{accent-color:var(--acc);width:16px;height:16px;flex:none}
+.ost{margin:0;font-size:19px;overflow-wrap:anywhere}.osa .ico{width:34px;height:34px;flex:none;border-radius:9px}.osa .ico svg{width:19px;height:19px;color:inherit}.osl.osa{margin-top:14px}
+.osc{display:flex;gap:9px;align-items:center;cursor:pointer}

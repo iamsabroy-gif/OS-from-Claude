@@ -328,7 +328,7 @@ function openApp(id,args={}){
  const kid=id;if(String(id).startsWith('mini:')){args={...args,appId:id.slice(5)};id='mini'}
  if((id==='editor'||id==='code')&&args.fileId&&S.items.get(args.fileId)?.bin)id='preview';
  const app=APPS[id];if(!app)return null;
- const key=app.multi?id+':'+(args.fileId||args.appId||'new'+(++WM.n)):id;
+ const key=!app.multi?id:id==='mini'?id+':'+args.appId+(args.fileId?':'+args.fileId:''):id+':'+(args.fileId||'new'+(++WM.n));
  if(WM.wins.has(key)){const w=WM.wins.get(key);if(w.desk!==WM.desk)switchDesk(w.desk);w.el.classList.remove('min');focus(w);w.onArgs?.(args);return w}
  const win=el('section','win');win.setAttribute('aria-label',app.name);
  win.innerHTML=`<header><div class="lights"><button class="c" aria-label="Close"></button><button class="m" aria-label="Minimize"></button><button class="x" aria-label="Maximize"></button></div><h2></h2></header><div class="body"></div>`;
@@ -396,7 +396,7 @@ function focus(W){
  if(WM.top===W&&W.el.classList.contains('top'))return;
  WM.wins.forEach(o=>o.el.classList.remove('top'));
  W.el.style.zIndex=++WM.z;W.el.classList.add('top');WM.top=W;
- $('#appname').textContent=W.app.name;announce(W.app.name+' window');
+ $('#appname').textContent=winName(W);announce(winName(W)+' window');
 }
 WM.desk=0;WM.ndesk=1;
 function drawDesks(){const d=$('#desks');d.innerHTML='';

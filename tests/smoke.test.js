@@ -955,7 +955,7 @@ test('Apps from a file: review before installing, no network, and only the files
   await run("OS.files.pick({multiple:true})");await page.locator('.toast .ta',{hasText:'Choose files'}).waitFor();assert.equal(await dlg.count(),0);
   await page.locator('.toast .ta',{hasText:'Choose files'}).last().click();await dlg.locator('.osq').click();await page.keyboard.type('secret');assert.equal(await dlg.locator('label').count(),1);assert.equal(await page.locator('#spot.on').count(),0);
   await dlg.locator('label').click();await dlg.locator('button',{hasText:/^Share$/}).click();
-  assert.deepEqual((await got()).v,[{id:'s1',name:'secret.txt',folder:''}]);
+  assert.deepEqual((await got()).v,[{id:'s1',name:'secret.txt',folder:'',type:'text/plain'}]);
   await run("OS.files.read('s1')");assert.equal((await got()).v,'secret');
   await run("OS.files.list()");assert.equal((await got()).v.length,2,'not the other budget.txt');
   // Take it back in Settings.
@@ -973,4 +973,49 @@ test('Apps from a file: review before installing, no network, and only the files
   await f.evaluate(u=>{const i=new Image();i.src=u+'img2';const fm=document.createElement('form');fm.action=u+'form';document.body.append(fm);fm.submit();setTimeout(()=>{location.href=u+'leave?secret'},50)},out).catch(()=>{});await page.waitForTimeout(500);
   assert.deepEqual(hits,[]);
   assert.deepEqual(errors.filter(e=>!/Content Security Policy|violates|Refused/i.test(e)),[]);await page.close();
+});
+
+test('Open with: an app opens the files it says it can, may read just those, and asks before changing one',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;saveSettings();
+    const js='<p id="v"></p><script>let f=null;OS.onOpen(async x=>{f=x;const c=await OS.files.read(x.id);v.textContent=x.name+"|"+x.type+"|"+(typeof c==="string"?c:"bytes "+c.byteLength)})</script>';
+    const mk=(id,name,opens)=>put({id,type:'miniapp',created:1,data:null,...readApp(`<script type="application/json" id="claude-os-app">${JSON.stringify({name,opens})}</script>`+js)});
+    mk('m1','Tables',['.CSV','tsv','bad type!']);mk('m2','Hex',['*']);mk('m3','Pics',['png']);
+    put({id:'c1',type:'file',name:'one.csv',content:'a,b',folder:''});put({id:'c2',type:'file',name:'two.csv',content:'c,d',folder:''});put({id:'n1',type:'file',name:'plain.txt',content:'hi',folder:''});
+    put({id:'x1',type:'file',name:'raw.bin',bin:true,mime:'application/x-raw',size:3,data:'data:application/x-raw;base64,AAEC',content:'',folder:''})});
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(()=>__os.S.items.get('m1').opens),['csv','tsv']);
+  const dlg=page.locator('dialog.osd'),icon=k=>page.locator(`#icons .dicon[data-key="file:${k}"]`),files=id=>page.evaluate(id=>[__os.S.items.get(id).files||[],__os.S.items.get(id).edits||[]],id);
+  const shows=async t=>{await page.waitForFunction(()=>__os.WM.top?.app.id==='mini');await page.frameLocator('.win.top .mini iframe').locator('#v',{hasText:t}).waitFor({timeout:5000})};
+  // The list: built-in apps, then only the apps that open this type.
+  await icon('c1').click({button:'right'});await page.locator('#ctx button',{hasText:'Open with…'}).click();
+  assert.deepEqual(await dlg.locator('.osl b').allTextContents(),['Text Editor','Code','Hex','Tables']);
+  await dlg.locator('label',{hasText:'Tables'}).click();assert.match(await dlg.locator('.osi').textContent(),/Tables will be able to read this file/);
+  await dlg.locator('button',{hasText:/^Open$/}).click();await shows('one.csv|text/plain|a,b');
+  assert.deepEqual(await files('m1'),[['c1'],[]],'only the file that was opened');
+  assert.match(await page.locator('.win.top h2').textContent(),/Tables · one\.csv/);assert.equal(await page.locator('#appname').textContent(),'Tables');
+  // Saving: asked once for this file, and not for another one.
+  const fr=async()=>(await page.locator('.win.top .mini iframe').elementHandle()).contentFrame();
+  const save=async(id,t)=>{const f=await fr();await f.evaluate(([id,t])=>{window.r=0;OS.files.save(id,t).then(()=>window.r='ok',e=>window.r=e.message)},[id,t]);return f};
+  let f=await save('c1','a,b,c');await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>__os.S.items.get('c1').content),'a,b','nothing changes before the answer');
+  await page.locator('.toast .ta',{hasText:'Allow'}).last().click();await f.waitForFunction(()=>r==='ok');assert.equal(await page.evaluate(()=>__os.S.items.get('c1').content),'a,b,c');
+  f=await save('c1','again');await f.waitForFunction(()=>r==='ok');
+  f=await save('n1','stolen');await f.waitForFunction(()=>/did not share/.test(r));assert.equal(await page.evaluate(()=>__os.S.items.get('n1').content),'hi');
+  // Always: a double-click opens this type with the app, each file in its own window. Saved data is passed between the windows.
+  await page.evaluate(()=>openWithDialog(__os.S.items.get('c2')));await dlg.locator('label',{hasText:'Tables'}).first().click();await dlg.locator('.osc').click();await dlg.locator('button',{hasText:/^Open$/}).click();await shows('two.csv|text/plain|c,d');
+  assert.equal(await page.evaluate(()=>[...__os.WM.wins.values()].filter(w=>w.app.id==='mini').length),2);assert.equal(await page.locator('#dock button[data-dock="mini:m1"]').count(),1,'one dock icon for both');
+  await (await fr()).evaluate(()=>OS.save({n:7}));await page.evaluate(()=>openFile('c1'));const g=await fr();await g.waitForFunction(()=>OS.load()?.n===7);
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w)});await page.waitForTimeout(250);await icon('c2').dblclick();await shows('two.csv');
+  await page.evaluate(()=>openFile('n1'));assert.equal(await page.evaluate(()=>__os.WM.top.app.id),'editor');
+  // Files that are not text arrive as bytes.
+  await page.evaluate(()=>openWithDialog(__os.S.items.get('x1')));assert.deepEqual(await dlg.locator('.osl b').allTextContents(),['Preview','Hex']);
+  await dlg.locator('label',{hasText:'Hex'}).dblclick();await shows('raw.bin|application/x-raw|bytes 3');
+  // Going back to the Text Editor, and an app that was removed.
+  await page.evaluate(()=>openWithDialog(__os.S.items.get('c1')));assert.equal(await dlg.locator('.osc input').isChecked(),true);await dlg.locator('label',{hasText:'Text Editor'}).click();await dlg.locator('button',{hasText:/^Open$/}).click();
+  assert.deepEqual(await page.evaluate(()=>[__os.WM.top.app.id,settings.openWith]),['editor',{}]);
+  await page.evaluate(()=>{settings.openWith={csv:'mini:m1'};remove('m1',true);for(const w of [...__os.WM.wins.values()])closeWin(w);openFile('c1')});assert.equal(await page.evaluate(()=>__os.WM.top.app.id),'editor');
+  // Files that come with Claude OS stay with its own apps, and "opens" travels with the app.
+  assert.equal(await page.evaluate(()=>openersFor(visibleFiles().find(f=>f.system)).length),0);
+  assert.deepEqual(await page.evaluate(()=>{const a=__os.S.items.get('m3');return [readApp(standaloneApp(a)).opens,readCode(shareCode(a)).opens]}),[['png'],['png']]);
+  assert.deepEqual(errors,[]);await page.close();
 });

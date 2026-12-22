@@ -1,6 +1,6 @@
 // Claude OS · apps/store.js · App: store.
 // Classic script: shares top-level names with the other files. index.html loads them in a fixed order.
-const BUILD_RULES=`Rules: one self-contained HTML document with inline <style> and <script>. No external URLs, CDNs, web fonts, remote images, fetch or other network use. Never use alert(), confirm() or prompt(). It must fill any window size (use 100% width and height, no fixed page widths, it may be as small as 320px wide) and look polished: system-ui font, generous spacing, rounded corners, and good light and dark colours via prefers-color-scheme. To keep data between visits call OS.load() (returns the saved value or null) and OS.save(value) (JSON, under 50 KB); save after every change. OS.notify(text) shows a desktop notification. If the app needs AI, use await OS.ask(prompt) which returns Claude's answer as text (the user is asked to allow it once). Other async helpers: OS.files.pick({multiple:true}) lets the user choose text files and returns [{id,name,folder}] (call it from a button), OS.files.read(id) returns the text of a file they chose, OS.files.write(name,text) saves in the app's own folder, OS.tasks.list(), OS.tasks.add(title), OS.open(appId), and OS.theme() returns {dark, accent}. Keep the code compact.`;
+const BUILD_RULES=`Rules: one self-contained HTML document with inline <style> and <script>. No external URLs, CDNs, web fonts, remote images, fetch or other network use. Never use alert(), confirm() or prompt(). It must fill any window size (use 100% width and height, no fixed page widths, it may be as small as 320px wide) and look polished: system-ui font, generous spacing, rounded corners, and good light and dark colours via prefers-color-scheme. To keep data between visits call OS.load() (returns the saved value or null) and OS.save(value) (JSON, under 50 KB); save after every change. OS.notify(text) shows a desktop notification. If the app needs AI, use await OS.ask(prompt) which returns Claude's answer as text (the user is asked to allow it once). Other async helpers: OS.files.pick({multiple:true}) lets the user choose text files and returns [{id,name,folder}] (call it from a button), OS.files.read(id) returns the text of a file they chose, OS.files.write(name,text) saves in the app's own folder, OS.onOpen(file=>…) runs when the user opens a file with the app (read it with OS.files.read(file.id): text, or an ArrayBuffer when file.type is not text/plain) and OS.files.save(id,text) saves changes back to it, OS.tasks.list(), OS.tasks.add(title), OS.open(appId), and OS.theme() returns {dark, accent}. If the app is for viewing or editing a type of file, use OS.onOpen and put <script type="application/json" id="claude-os-app">{"opens":["csv"]}</script> in the head, with the right extensions. Keep the code compact.`;
 async function buildApp(desc,prev){
  const s=await getSample();
  const r=await s(`${prev?`Here is an existing mini-app called "${prev.name}":\n${String(prev.html).slice(0,60000)}\n\nChange it as follows: ${desc}`:`Build a small app for Claude OS: ${desc}`}\n\n${BUILD_RULES}\n\nAnswer in exactly this format, with nothing else:\nNAME: <short app name, at most 24 characters>\nCOLOR: <a hex colour for its icon, like #2f7ae5>\n\`\`\`html\n<the whole document>\n\`\`\``,{modelTier:'complex'});
@@ -9,7 +9,8 @@ async function buildApp(desc,prev){
  if(!html)throw new Error('Claude did not send back an app. Try describing it a little differently.');
  const name=((t.match(/NAME:\s*(.+)/)||[])[1]||prev?.name||'My app').replace(/[*`]/g,'').trim().slice(0,24);
  const color=(t.match(/COLOR:\s*(#[0-9a-f]{6})\b/i)||[])[1]||prev?.color||ACCENTS[Math.random()*ACCENTS.length|0];
- return put({...(prev||{id:newId('a'),type:'miniapp',data:null,created:Date.now()}),name,color,desc:(prev?prev.desc+' · ':'')+String(desc).slice(0,400),html});
+ let opens=[],page=html;try{const x=readApp(html);opens=x.opens;page=x.html}catch(e){}
+ return put({...(prev||{id:newId('a'),type:'miniapp',data:null,created:Date.now()}),name,color,desc:(prev?prev.desc+' · ':'')+String(desc).slice(0,400),opens:opens.length?opens:prev?.opens||[],html:page});
 }
 const miniApp=m=>({id:'mini:'+m.id,name:m.name,icon:'store',bg:/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:'#0f8a8a'});
 const appOf=k=>APPS[k]&&k!=='mini'?APPS[k]:String(k).startsWith('mini:')&&S.items.get(String(k).slice(5))?.type==='miniapp'?miniApp(S.items.get(String(k).slice(5))):null;
@@ -43,16 +44,22 @@ APPS.store={id:'store',name:'App Store',icon:'store',bg:'#0f8a8a',w:780,h:600,re
  on(W,draw,['miniapp']);draw();
 }};
 APPS.mini={id:'mini',name:'App',icon:'store',bg:'#0f8a8a',w:640,h:540,multi:true,render(W,args){
- const id=args.appId;let html=null,t;
- const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-scripts allow-forms');fr.title='App';
+ const id=args.appId,fid=args.fileId;let html=null,t=0,ready=false,data;
+ const post=x=>{try{fr.contentWindow?.postMessage({__cosr:2,...x},'*')}catch(e){}};
+ // The file this window was opened for is handed over once the app has loaded.
+ const give=()=>{const f=fid&&appFiles(id).find(f=>f.id===fid);if(f)post({open:appFileInfo(f)})};
+ const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-scripts allow-forms');fr.title='App';fr.onload=()=>{ready=true;give()};
  const wrap=el('div','mini');wrap.append(fr);W.body.append(wrap);
- const load=()=>{const m=S.items.get(id);if(!m||m.type!=='miniapp'){closeWin(W);return}W.title(m.name);if(m.html===html)return;html=m.html;
+ const load=()=>{const m=S.items.get(id);if(!m||m.type!=='miniapp'){closeWin(W);return}W.title(m.name+(fid&&S.items.get(fid)?' · '+S.items.get(fid).name:''));
+  // Saved data can change in another window of the same app; pass it on unless this one is about to save.
+  if(ready&&!t&&m.data!==data)post({data:m.data??null});data=m.data;
+  if(m.html===html)return;html=m.html;
   const boot=miniBoot(m);
-  fr.srcdoc='<!doctype html>'+boot+html};
+  ready=false;fr.srcdoc='<!doctype html>'+boot+html};
  // Only this app's own frame: it is sandboxed without allow-same-origin, so its origin is always "null".
  const onMsg=e=>{if(e.source!==fr.contentWindow||e.origin!=='null'||!e.data||e.data.__cos!==1)return;const m=S.items.get(id);if(!m)return;
   if(e.data.req){miniReq(m,e.data,fr);return}
-  if('save' in e.data){const j=JSON.stringify(e.data.save)||'';if(j.length>60000){toast(m.name+' tried to save more than 50 KB, so it was not saved.',APPS.store);return}clearTimeout(t);t=setTimeout(()=>{const c=S.items.get(id);if(c)put({...c,data:e.data.save})},400)}
+  if('save' in e.data){const j=JSON.stringify(e.data.save)||'';if(j.length>60000){toast(m.name+' tried to save more than 50 KB, so it was not saved.',APPS.store);return}clearTimeout(t);t=setTimeout(()=>{t=0;const c=S.items.get(id);if(c)put({...c,data:e.data.save})},400)}
   if(e.data.notify)toast(e.data.notify,miniApp(m),m.name)};
  addEventListener('message',onMsg);
  W.ctx=()=>{const m=S.items.get(id);return `Mini-app "${m?.name}", built from: ${m?.desc}`};
