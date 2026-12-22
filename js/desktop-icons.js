@@ -8,7 +8,7 @@ const deskHasApp=id=>(settings.deskApps||[]).includes(id);
 function deskApp(id,on){const l=(settings.deskApps||[]).filter(x=>x!==id);if(on)l.push(id);settings.deskApps=l;saveSettings();renderIcons()}
 function deskItems(){const out=[];
  (settings.deskApps||[]).forEach(id=>{const a=APPS[id];if(a)out.push({key:'app:'+id,kind:'app',app:a,name:a.name})});
- folders().forEach(d=>out.push({key:'folder:'+d.id,kind:'folder',item:d,name:d.name}));
+ foldersIn('').forEach(d=>out.push({key:'folder:'+d.id,kind:'folder',item:d,name:d.name}));
  visibleFiles().filter(f=>!f.folder).forEach(f=>out.push({key:'file:'+f.id,kind:'file',item:f,name:f.name}));
  return out.slice(0,DESK_MAX)}
 let deskDrag=null,deskPend=false;
@@ -37,9 +37,14 @@ function renderIcons(){
  make({key:'trash',kind:'trash',name:tr?`Trash (${tr})`:'Trash'},...trashCell);
  if(had){const b=box.querySelector(`[data-key="${CSS.escape(had)}"]`);b?.focus()}
 }
+// Spots for things dropped at a point: that cell, or the next free ones below it.
+function deskSpots(x,y){const box=$('#icons').getBoundingClientRect(),{cols,rows}=deskGrid(),used=new Set(['0,'+(rows-1)]);
+ $$('#icons .dicon').forEach(b=>used.add(Math.round(parseFloat(b.style.right)/DESK_CELL.w)+','+Math.round(parseFloat(b.style.top)/DESK_CELL.h)));
+ let c=Math.max(0,Math.min(cols-1,Math.floor((box.right-x)/DESK_CELL.w))),r=Math.max(0,Math.min(rows-1,Math.floor((y-box.top)/DESK_CELL.h)));
+ return key=>{for(let i=0;i<cols*rows;i++){const k=c+','+r,at=[c,r];if(++r>=rows){r=0;c=(c+1)%cols}if(!used.has(k)){used.add(k);settings.deskPos={...(settings.deskPos||{}),[key]:at};return}}}}
 function deskOpen(it){if(it.kind==='app')openApp(it.app.id);else if(it.kind==='folder')openApp('files',{folder:it.item.id});else if(it.kind==='trash')openApp('files',{folder:'trash'});else openApp('editor',{fileId:it.item.id})}
 function deskTrash(it){if(it.kind==='app')return deskApp(it.app.id,false);if(it.kind!=='file'&&it.kind!=='folder')return;const x=it.item;if(x.system){settings.hidden=[...settings.hidden,x.id];saveSettings();toast('Hid '+x.name+'.',APPS.files,null,{label:'Undo',fn:()=>{settings.hidden=settings.hidden.filter(i=>i!==x.id);saveSettings()}});return}
- const ids=[x.id,...(x.type==='folder'?all('file').filter(f=>f.folder===x.id).map(f=>f.id):[])],before=ids.map(i=>({...S.items.get(i)}));remove(x.id);
+ const ids=[x.id,...(x.type==='folder'?folderAll(x.id):[])],before=ids.map(i=>({...S.items.get(i)}));remove(x.id);
  toast(`Moved ${x.name} to Trash.`,APPS.files,null,{label:'Undo',fn:()=>before.forEach(b=>put(b))})}
 function deskMoveTo(ids,to){ids=ids.filter(i=>S.items.get(i)?.type==='file'&&!S.items.get(i).system&&(S.items.get(i).folder||'')!==to);if(!ids.length)return;const before=ids.map(i=>({...S.items.get(i)}));
  ids.forEach(i=>{const x=S.items.get(i);if(x)put({...x,folder:to})});

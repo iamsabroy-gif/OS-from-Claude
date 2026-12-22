@@ -155,9 +155,15 @@ const userFiles=()=>all('file').filter(f=>!f.system);
 const visibleFiles=()=>all('file').filter(f=>!f.trashed&&!(f.system&&settings.hidden.includes(f.id))).sort((a,b)=>String(a.name).localeCompare(b.name));
 const trashed=()=>all('file').filter(f=>f.trashed).sort((a,b)=>b.trashed-a.trashed);
 const folders=()=>all('folder').sort((a,b)=>String(a.name).localeCompare(b.name));
+// A folder brought in with folders inside keeps them: each inner one has the id of the folder it is in as `parent`, and a full name like "Trip › Photos".
+const folderUp=d=>{const p=d?.parent&&S.items.get(d.parent);return p?.type==='folder'?p:null};
+const foldersIn=id=>folders().filter(d=>(folderUp(d)?.id||'')===(id||''));
+const folderLeaf=d=>folderUp(d)?d.name.split(' › ').pop():d.name;
+// Everything inside a folder: ids of its inner folders and all their files.
+const folderAll=id=>[...foldersIn(id).flatMap(d=>[d.id,...folderAll(d.id)]),...all('file').filter(f=>f.folder===id).map(f=>f.id)];
 const folderName=id=>id&&S.items.get(id)?.name||'';
 const folderByName=n=>{n=String(n||'').trim().toLowerCase();return folders().find(f=>f.name.toLowerCase()===n)};
-function ensureFolder(n){n=String(n||'').trim().replace(/[\/]/g,'-').slice(0,60);if(!n)return '';return (folderByName(n)||put({id:newId('d'),type:'folder',name:n})).id}
+function ensureFolder(n){n=String(n||'').trim().replace(/[\/]/g,'-');if(!n)return '';return (folderByName(n)||folderByName(n.slice(0,60))||put({id:newId('d'),type:'folder',name:n.slice(0,60)})).id}
 function uniqueName(n){n=String(n||'Untitled.txt').trim().slice(0,120)||'Untitled.txt';const m=n.match(/^(.*?)(\.[^.]*)?$/);let out=n,i=2;while(visibleFiles().some(f=>f.name.toLowerCase()===out.toLowerCase()))out=`${m[1]} ${i++}${m[2]||''}`;return out}
 function findFile(name){const n=String(name||'').trim().toLowerCase();return visibleFiles().find(f=>f.name.toLowerCase()===n)||visibleFiles().find(f=>f.name.toLowerCase()===n+'.txt')}
 const newId=p=>(p||'f')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -200,6 +206,7 @@ function put(x){try{verHook(x)}catch(e){}x.updated=Date.now();S.items.set(x.id,x
 async function remove(id,hard){
  const x=S.items.get(id);if(!x)return;
  if(x.type==='file'&&!x.system&&!x.trashed&&!hard){put({...x,trashed:Date.now()});return}
+ if(x.type==='folder')foldersIn(id).forEach(d=>remove(d.id));
  if(x.type==='folder')all('file').filter(f=>f.folder===id).forEach(f=>put({...f,folder:'',trashed:f.trashed||Date.now()}));
  if(x.system){settings.hidden.push(id);saveSettings()}
  else{S.items.delete(id);if(S.mode==='db'){clearTimeout(S.timers[id]);delete S.timers[id];SYNC.pend.set(id,'del');dbWrite(id)}else lsSave()}

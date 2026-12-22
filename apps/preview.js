@@ -43,7 +43,8 @@ APPS.preview={id:'preview',name:'Preview',icon:'doc',bg:'#c2410c',w:760,h:600,mu
  $('.pvd',B).onclick=()=>binBlob(f).then(b=>saveDownload(f.name,b)).then(ok=>ok&&toast('Downloaded '+f.name+'.',APPS.preview)).catch(x=>toast(x.message||'Not downloaded.',APPS.preview));
  binBlob(f).then(async blob=>{if(!alive)return;
   if(k==='video'||k==='audio'||k==='image'){url=URL.createObjectURL(blob);const m=el(k==='image'?'img':k);m.src=url;if(k!=='image')m.controls=true;else m.alt=f.name;m.className='pvmedia';body.innerHTML='';body.append(m);return}
-  if(k!=='pdf'){body.innerHTML='';const d=el('div','empty');d.append(el('p',null,'Claude OS cannot show this kind of file.'),el('p','mut','Download it to open it with an app on your device.'));body.append(d);return}
+  if(k!=='pdf'){body.innerHTML='';const d=el('div','empty');if(/\.xlsx$/i.test(f.name)){const b=el('button','btn pri','Open in Sheets');b.onclick=async()=>{try{const r=await xlsxOpen(new File([blob],f.name));toast(r.note,APPS.sheets);openApp('sheets',{sheetId:r.first})}catch(x){toast(x.message||'This workbook could not be opened.',APPS.sheets)}};d.append(el('p',null,'This is an Excel workbook.'),b);body.append(d);return}
+   d.append(el('p',null,'Claude OS cannot show this kind of file.'),el('p','mut','Download it to open it with an app on your device.'));body.append(d);return}
   let lib;try{lib=await pdfjs()}catch(e){say('The PDF viewer could not load. Check your connection, or download the file.');return}
   let doc;try{doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise}catch(e){say('This PDF could not be opened. It may be damaged or protected with a password.');return}
   if(!alive){doc.destroy();return}

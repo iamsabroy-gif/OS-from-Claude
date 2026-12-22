@@ -866,3 +866,55 @@ test('Pocket: gather files from anywhere, move them on together, undo, and drag 
   assert.equal(await page.evaluate(()=>[...__os.S.items.values()].filter(f=>f.name==='from-pc.txt').length),1,'imported once');
   assert.deepEqual(errors,[]);await page.close();
 });
+
+// ---------- folders from the computer ----------
+test('Dropping a folder from the computer keeps it whole, lands where it was dropped, and can go into another folder',async t=>{
+  const fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'drop-')),trip=path.join(dir,'Trip');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+  fs.mkdirSync(path.join(trip,'Photos','Day 1'),{recursive:true});fs.mkdirSync(path.join(trip,'.git'));fs.mkdirSync(path.join(trip,'Empty'));
+  fs.writeFileSync(path.join(trip,'plan.txt'),'Lisbon');fs.writeFileSync(path.join(trip,'costs.xlsx'),'not really a workbook');fs.writeFileSync(path.join(trip,'.git','config'),'x');
+  fs.writeFileSync(path.join(trip,'Photos','a.png'),png);fs.writeFileSync(path.join(trip,'Photos','Day 1','b.png'),png);fs.writeFileSync(path.join(dir,'loose.txt'),'hi');
+  // Browsers only list a dropped folder for a page that came from a web address, so serve the app for this test.
+  const root=path.join(__dirname,'..'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+  const srv=require('http').createServer((q,r)=>{const f=path.join(root,path.normalize(q.url.split('?')[0]));if(!f.startsWith(root)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f))});
+  await new Promise(r=>srv.listen(0,'127.0.0.1',r));t.after(()=>{srv.closeAllConnections();srv.close();fs.rmSync(dir,{recursive:true,force:true})});
+  const {page,errors}=await boot();
+  // Opened from disk, the folder cannot be read: say so, and add nothing.
+  const cdp0=await page.context().newCDPSession(page);for(const type of ['dragEnter','dragOver','drop'])await cdp0.send('Input.dispatchDragEvent',{type,x:600,y:500,data:{items:[],files:[trip],dragOperationsMask:1}});
+  await page.locator('.toast',{hasText:'did not let Claude OS read this folder'}).waitFor();assert.equal(await page.evaluate(()=>folders().length),0);
+  await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?test`);await page.waitForFunction(()=>window.__os&&document.querySelector('#dock button'));await page.waitForTimeout(500);errors.length=0;
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;saveSettings();put({id:'t0',type:'folder',name:'Trip'});put({id:'w0',type:'folder',name:'Work'})});await page.waitForTimeout(300);
+  // A real drag from outside the page.
+  const cdp=await page.context().newCDPSession(page);
+  const drop=async(files,x,y,peek)=>{const data={items:[],files,dragOperationsMask:1};for(const type of ['dragEnter','dragOver','dragOver'])await cdp.send('Input.dispatchDragEvent',{type,x,y,data});
+    await page.waitForTimeout(80);if(peek)await peek();await cdp.send('Input.dispatchDragEvent',{type:'drop',x,y,data})};
+  const tree=()=>page.evaluate(()=>[...__os.S.items.values()].filter(x=>(x.type==='file'&&!x.system&&!x.trashed)||x.type==='folder').map(x=>(x.type==='folder'?'':folderName(x.folder)+'/')+x.name).sort());
+  const added=n=>page.waitForFunction(n=>[...document.querySelectorAll('.toast')].filter(t=>/^ImportAdded/.test(t.textContent)).length>=n,n);
+  await drop([trip],600,500,async()=>assert.match(await page.locator('.dropov.on').textContent(),/Drop files or folders here/));
+  await added(1);
+  assert.deepEqual(await tree(),['Trip','Trip 2','Trip 2 › Empty','Trip 2 › Photos','Trip 2 › Photos › Day 1','Trip 2 › Photos › Day 1/b.png','Trip 2 › Photos/a.png','Trip 2/costs.xlsx','Trip 2/plan.txt','Work']);
+  assert.equal(await page.evaluate(()=>all('photo').length+all('sheet').filter(s=>/costs/.test(s.title)).length),0,'nothing was sent elsewhere');
+  assert.equal(await page.locator('.dropov.on').count(),0);
+  // One icon for the whole folder, at the place it was dropped.
+  assert.equal(await page.locator('#icons .dicon[data-kind=folder]').count(),3);
+  const icon=n=>page.locator('#icons .dicon',{hasText:new RegExp('^'+n+'$')}),b=await icon('Trip 2').boundingBox();
+  assert.ok(Math.abs(b.x+b.width/2-600)<=60&&Math.abs(b.y+b.height/2-500)<=60,'landed near the pointer: '+JSON.stringify(b));
+  // Onto a folder on the desktop.
+  const w=await icon('Work').boundingBox();
+  await drop([path.join(dir,'loose.txt'),path.join(trip,'Photos')],w.x+40,w.y+30,async()=>{assert.match(await page.locator('.dropov.on').textContent(),/Drop to put in Work/);assert.equal(await page.locator('#icons .dicon.drop').count(),1)});
+  await added(2);
+  assert.ok((await tree()).includes('Work/loose.txt'));assert.ok((await tree()).includes('Work › Photos › Day 1/b 2.png'));
+  assert.equal(await page.locator('#icons .dicon.drop').count(),0);
+  // Files opens inner folders and walks back up; renaming the outer folder carries the inner names.
+  const id=await page.evaluate(()=>folderByName('Trip 2').id);await page.evaluate(id=>openApp('files',{folder:id}),id);
+  const win=page.locator('.win.top');await win.locator('tr.fold',{hasText:'Photos'}).dblclick();await win.locator('tr.fold',{hasText:'Day 1'}).dblclick();
+  assert.match(await win.locator('.crumb').textContent(),/All files›Trip 2›Photos›Day 1/);
+  await win.locator('.crumb [data-go]',{hasText:'Photos'}).click();assert.equal(await win.locator('tr[data-id]').count(),1);
+  await win.locator('.crumb .home').click();await win.locator('tr[data-fold="'+id+'"]').click();await page.keyboard.press('F2');await page.keyboard.press('Control+a');await page.keyboard.type('Lisbon');await page.keyboard.press('Enter');
+  assert.ok((await tree()).includes('Lisbon › Photos › Day 1/b.png'));
+  // Deleting takes everything inside with it, and undo brings all of it back.
+  const before=await tree();await page.evaluate(id=>deskTrash({kind:'folder',item:__os.S.items.get(id)}),id);
+  assert.equal((await tree()).some(t=>/Lisbon|plan\.txt|a\.png$/.test(t)&&!/Work/.test(t)),false);
+  await page.locator('.toast .ta',{hasText:'Undo'}).last().click();assert.deepEqual(await tree(),before);
+  assert.deepEqual(errors,[]);await page.close();
+});
