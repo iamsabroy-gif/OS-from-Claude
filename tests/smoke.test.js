@@ -1241,3 +1241,39 @@ test('Weekly backup: off until chosen, once a week, and a failure waits a day',a
   await page.evaluate(()=>openApp('set',{page:'backup'}));assert.match(await page.locator('.win').last().textContent(),/Back up every week.*Last backup: (?!never)/s);
   assert.deepEqual(errors,[]);await page.close();
 });
+
+test('Terminal: installs, updates and removes a web app from a GitHub repository',async()=>{
+  const page=await browser.newPage({viewport:{width:1366,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{const R='https://raw.githubusercontent.com/ann/';window.__gets=[];
+    window.__repo={[R+'game/HEAD/index.html']:'<!DOCTYPE html><html><head><title>Tap game</title><base href="https://evil.example/"><meta http-equiv="refresh" content="0;url=https://evil.example"><link rel="icon" href="f.ico"><link rel="stylesheet" href="css/a.css"><script defer src="js/late.js"><\/script><script src="/js/first.js"><\/script></head><body><b id="n">0</b><img src="pic.png"><img id="v" src="v.svg"><script src="https://evil.example/x.js"><\/script><script src="../../../other/HEAD/steal.js"><\/script><script src="https://cdnjs.cloudflare.com/lib.js"><\/script></body></html>',
+      [R+'game/HEAD/css/a.css']:'body{color:rgb(1,2,3);background:url(bg.png)}',[R+'game/HEAD/js/first.js']:'window.order=["first:"+!!document.body];const s="<!-- </script>";',
+      [R+'game/HEAD/js/late.js']:'order.push("late:"+!!document.getElementById("n"));let n=+(localStorage.getItem("n")||0)+1;localStorage.setItem("n",n);localStorage.other="x";document.getElementById("n").textContent=[n,window.lib,localStorage.length,order].join("|")',
+      'https://cdnjs.cloudflare.com/lib.js':'window.lib="cdn"',[R+'game/HEAD/v.svg']:'<svg xmlns="http://www.w3.org/2000/svg"/>',
+      [R+'tool/HEAD/package.json']:'{}',[R+'mods/HEAD/index.html']:'<title>M</title><script type="module" src="m.js"><\/script>',[R+'mods/HEAD/m.js']:'import {a} from "./a.js";a()',
+      [R+'mods/gh-pages/built/index.html']:'<title>Built</title><p>ok'};
+    window.claude={use:async k=>k==='mcp'?{callTool:async(s,t,i)=>{__gets.push(i.url);const h=__repo[i.url];return {structuredContent:h==null?{rawHtml:'<pre>404: Not Found</pre>',metadata:{statusCode:404}}:{rawHtml:h,metadata:{statusCode:200}}}}}:null}});
+  await page.goto(URL);await page.locator('#lock').getByRole('button',{name:'Skip for now'}).click();await page.waitForTimeout(400);
+  await page.evaluate(()=>{settings.toured=true;for(const w of [...WM.wins.values()])closeWin(w);openApp('term')});
+  const inp=page.locator('.term input'),out=page.locator('.term .out'),d=page.locator('dialog.osd');
+  const type=async t=>{await page.evaluate(()=>focus([...WM.wins.values()].find(w=>w.app.id==='term')));await page.waitForFunction(()=>!document.querySelector('.term input').disabled);await inp.fill(t);await inp.press('Enter')},says=re=>page.waitForFunction(r=>new RegExp(r).test(document.querySelector('.term .out').textContent),re);
+  // What is accepted as a repository, and what is not.
+  assert.deepEqual(await page.evaluate(()=>['a/b','a/b/docs@v1','https://github.com/a/b.git','github.com/a/b/tree/gh-pages/x','git@github.com:a/b.git','a','../b','a/..','a/b/../c','https://evil.com/a/b','https://github.com/a/b/issues/1','a/b@..'].map(x=>gitSpec(x)?.id||null)),['a/b','a/b/docs@v1','a/b','a/b/x@gh-pages','a/b',null,null,null,null,null,null,null]);
+  // Nothing is installed before the person agrees.
+  await type('install ann/game');await d.waitFor();assert.match(await d.textContent(),/Tap game.*By ann \(GitHub\).*could not be included.*pic\.png/s);await d.getByRole('button',{name:'Cancel'}).click();await says('not installed');assert.equal(await page.evaluate(()=>all('miniapp').length),0);
+  await type('git clone https://github.com/ann/game.git');await d.getByRole('button',{name:'Install'}).click();await says('installed Tap game');
+  const f=page.frameLocator('.win:not(.closing) .mini iframe');await f.locator('#n').filter({hasText:'1|cdn|2|first:false,late:true'}).waitFor();
+  assert.equal(await f.locator('body').evaluate(b=>getComputedStyle(b).color),'rgb(1, 2, 3)');assert.match(await f.locator('#v').getAttribute('src'),/^data:image\/svg/);
+  const a=await page.evaluate(()=>({html:all('miniapp')[0].html,gets:__gets}));assert.ok(!a.gets.some(u=>/evil|other/.test(u)),'nothing outside the repository and the known libraries is fetched');assert.ok(!/evil\.example|<base/.test(a.html));
+  // What it saved is still there when it is opened again.
+  await page.waitForFunction(()=>all('miniapp')[0].data?.ls?.n==='1');await page.evaluate(()=>{const id=all('miniapp')[0].id;for(const w of [...WM.wins.values()])if(w.app.id!=='term')closeWin(w);openApp('mini:'+id)});await f.locator('#n').filter({hasText:/^2\|/}).waitFor();
+  await type('update');await says('Tap game is up to date');
+  await page.evaluate(()=>{const k=Object.keys(__repo)[0];__repo[k]=__repo[k].replace('Tap game','Tap game 2')});
+  await type('update tap game');await d.getByRole('button',{name:'Update'}).click();await says('updated Tap game 2');assert.deepEqual(await page.evaluate(()=>all('miniapp').map(m=>[m.name,m.repo])),[['Tap game 2','ann/game']]);
+  await page.waitForFunction(()=>+all('miniapp')[0].data.ls.n>=2,null,{timeout:5000});// saved a moment after the change, and kept by the update
+  await type('installed');await says('Tap game 2 +ann/game');
+  // Projects that cannot work say why.
+  await type('install ann/tool');await says('not a ready-made web page');await type('install ann/none');await says('Nothing to install at ann/none');await type('install ann/mods');await says('JavaScript modules');await type('npm install x');await says('npm installs programs on a real computer');
+  await type('install https://github.com/ann/mods/tree/gh-pages/built');await d.getByRole('button',{name:'Install'}).click();await says('installed Built');
+  await type('uninstall tap game 2');await says('removed Tap game 2');await page.locator('.toast button',{hasText:'Undo'}).click();assert.equal(await page.evaluate(()=>gitApps().length),2);
+  assert.deepEqual(errors,[]);await page.close();
+});

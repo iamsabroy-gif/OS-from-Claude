@@ -26,12 +26,13 @@ function osDialog(label,html){const d=el('dialog','osd');d.setAttribute('aria-la
  d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('close',()=>d.remove());// Never over the login screen: it would block it.
  if(LOCK.on)LOCK.after.push(()=>d.showModal());else d.showModal();return d}
 // Show what an app is and let the person decide. Gives the installed app, 'file' to keep it as a plain file, or null.
-function reviewApp(a,{asFile=false}={}){return new Promise(res=>{
- const same=all('miniapp').find(x=>x.name.toLowerCase()===a.name.toLowerCase()),wants=appWants(a.html),by=[a.author&&'By '+a.author,a.version&&'version '+a.version,fmtSize(a.html.length)].filter(Boolean).join(' · ');let out=null;
+function reviewApp(a,{asFile=false,note='',over=null}={}){return new Promise(res=>{
+ const same=over||all('miniapp').find(x=>x.name.toLowerCase()===a.name.toLowerCase()),wants=appWants(a.html),by=[a.author&&'By '+a.author,a.version&&'version '+a.version,fmtSize(a.html.length)].filter(Boolean).join(' · ');let out=null;
  const d=osDialog('Install '+a.name,`<div class="osh">${tile(miniApp({...a,id:'new'}))}<div><h2>${esc(a.name)}</h2><span class="mut">${esc(by)}</span></div></div>${a.desc?`<p>${esc(a.desc)}</p>`:''}
   <div class="osw"><b>${wants.length?'This app may ask to:':'This app does not seem to need any special access.'}</b>${wants.length?`<ul>${wants.map(w=>`<li>${w}</li>`).join('')}</ul><span class="mut">Nothing is allowed yet. You decide when it asks.</span>`:''}</div>
   ${a.opens?.length?`<p>Opens ${a.opens.includes('*')?'any file':a.opens.map(x=>'.'+esc(x)).join(', ')+' files'}. Right-click a file and choose <b>Open with…</b> to use it.</p>`:''}
   <p class="mut">It runs in its own box, without the internet. Claude OS does not check apps or who made them, so install ones you trust.</p>
+  ${note?`<p class="osn">${esc(note)}</p>`:''}
   ${same?`<p class="osn">You already have an app called ${esc(same.name)}. Updating it keeps its saved data, which the new version can read, and takes back the access you gave it.</p>`:''}
   <div class="osb"><button class="btn" data-a="no">Cancel</button>${asFile?'<button class="btn" data-a="file">Keep as a file</button>':''}<span class="sp"></span>${same?'<button class="btn" data-a="new">Install separately</button><button class="btn pri" data-a="up">Update</button>':'<button class="btn pri" data-a="new">Install</button>'}</div>`);
  d.onclick=e=>{const k=e.target.closest('[data-a]')?.dataset.a;if(!k)return;const cur=same&&S.items.get(same.id);

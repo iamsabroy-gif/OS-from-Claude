@@ -24,6 +24,10 @@ calc <expr>          maths
 play <mix> | stop    rain, waves, focus, night
 wall <name>          ${Object.keys(WALLS).join(', ')}
 theme auto|light|dark
+install <repo>       install a web app from GitHub, like install gabrielecirulli/2048
+installed            apps from GitHub
+update [app]         get newer versions of them
+uninstall <app>      remove an app you installed
 sh <command>         run a real command (desktop app)
 py <code>            run Python (first run downloads it)
 df, neofetch, date, uptime, clear
@@ -62,9 +66,18 @@ claude <request>     ask Claude (or just type in plain words)`),
   clear:()=>{out.innerHTML=''},
   py:async a=>{if(!a)return p('usage: py <code>, like py print(2**100)','er');busy=true;inp.disabled=true;const live=el('div','ln mut',PY.w?'Running…':'Starting Python (first time takes a few seconds)…');out.append(live);const r=await runPy(a.replace(/\\n/g,'\n'));live.remove();if(r.out)p(r.out);if(r.err)p(r.err,'er');if(!r.out&&!r.err)p('(no output)','mut');busy=false;inp.disabled=false;inp.focus()},
   python:a=>cmds.py(a),
+  install:a=>a?work(async()=>{const r=await gitInstall(a,t=>p(t,'mut'));p(r?'installed '+r.name+'. Open it any time from the launcher.':'not installed')}):p('usage: install <owner/name or github.com address>','er'),
+  git:a=>{const m=a.match(/^(?:clone|install)\s+(\S+)/);if(m)return cmds.install(m[1]);p('Only git clone <repo> works here: it installs a web app from GitHub. In the desktop app, sh git … runs the real git.','er')},
+  installed:()=>{const l=gitApps();l.length?l.forEach(x=>p(x.name.padEnd(26)+x.repo)):p('nothing from GitHub yet. Try install gabrielecirulli/2048')},
+  update:a=>{const l=gitApps().filter(x=>!a||x.name.toLowerCase()===a.toLowerCase()||x.repo.toLowerCase()===a.toLowerCase());if(!l.length)return p(a?'update: no GitHub app called '+a:'nothing from GitHub to update','er');
+   return work(async()=>{for(const x of l){p('checking '+x.name+'…','mut');try{const r=await gitInstall(x.repo,()=>{},x);p(r==='same'?x.name+' is up to date':r?'updated '+r.name:x.name+' was left as it is')}catch(e){p(x.name+': '+(e?.message||e),'er')}}})},
+  uninstall:a=>{const x=all('miniapp').find(m=>m.name.toLowerCase()===a.toLowerCase());if(!x)return p(a?'uninstall: no installed app called '+a:'usage: uninstall <app>','er');const old={...x};remove(x.id);p('removed '+x.name);toast(x.name+' was removed.',APPS.store,'App',{label:'Undo',fn:()=>put(old)})},
+  ...Object.fromEntries(['npm','pip','brew','apt'].map(k=>[k,()=>p(k+' installs programs on a real computer, so it cannot run here. For a web app from GitHub, use install <owner/name>. In the desktop app, sh '+k+' … runs it on your computer.','er')])),
   sh:async a=>{if(!a)return p('usage: sh <command>','er');if(!DESK.ok)return p('sh runs commands on your computer in the installed desktop app. Install it from Settings › Desktop app.','er');if(DESK.perm['full-access']!=='granted'){await deskAsk(['full-access']);if(DESK.perm['full-access']!=='granted')return p('sh needs file and command access. Allow it in Settings › Desktop app.','er')}
    busy=true;inp.disabled=true;try{const r=await DESK.api.childProcess.exec(a,{timeout:30000});if(r.stdout)p(r.stdout.replace(/\n$/,''));if(r.stderr)p(r.stderr.replace(/\n$/,''),'er');if(r.code)p('exit '+r.code,'mut');if(r.truncated)p('(output cut short)','mut')}catch(e){p(String(e.message||e),'er')}busy=false;inp.disabled=false;inp.focus()}
  };
+ // Runs a slow command with the prompt off, and shows what went wrong if it fails.
+ async function work(f){busy=true;inp.disabled=true;try{await f()}catch(e){p(e?.message||String(e),'er')}busy=false;inp.disabled=false;inp.focus()}
  async function run(line){
   p('~ $ '+line,'pr');
   const c=line.trim().split(/\s+/)[0],a=line.trim().slice(c.length).trim();
