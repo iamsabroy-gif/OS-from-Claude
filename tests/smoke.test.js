@@ -1183,3 +1183,59 @@ test('Website shortcuts open the real site in the browser from the desktop, laun
   await page.waitForTimeout(600);await page.reload();await page.locator('#dock a[data-dock="web:youtube"]').waitFor();assert.equal(await icon('whatsapp').count(),0);assert.equal(await icon('youtube').count(),1);
   assert.deepEqual(errors,[]);await page.close();
 });
+
+test('Photos and big files use the file storage, and backups contain them',async()=>{
+  const page=await browser.newPage({viewport:{width:1366,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{const store=window.__store=new Map();let n=0;const real=window.fetch;
+    window.fetch=async(u,o)=>String(u).startsWith('/_blob/')?(store.has(u.slice(7))?new Response(store.get(u.slice(7))):new Response('',{status:404})):real(u,o);
+    window.claude={use:async k=>k==='assets'?{upload:async b=>{if(window.__full)throw {code:'quota_exceeded'};const id='a'+ ++n;store.set(id,b);return {id,contentType:b.type,sizeBytes:b.size}},delete:async id=>{store.delete(id)}}:null}});
+  await page.goto(URL);await page.locator('#lock').getByRole('button',{name:'Skip for now'}).click();await page.waitForTimeout(400);
+  const r=await page.evaluate(async()=>{settings.toured=true;const c=document.createElement('canvas');c.width=c.height=300;c.getContext('2d').fillRect(0,0,99,99);const d=c.toDataURL('image/jpeg');
+    const p=await storePhoto('cat.jpg',d);await storeBinary(new File(['%PDF-real'],'bill.pdf',{type:'application/pdf'}));openApp('photos');
+    const E=await exportEntries(),pdf=E.find(e=>/bill\.pdf$/.test(e.name)),jpg=E.find(e=>/cat\.jpg$/.test(e.name));
+    const full=(await backupFull()).text,o={inItem:!!p.data,asset:p.asset,same:await photoData(p)===d,used:fileStore(),size:dataBlob(d).size,pdf:new TextDecoder().decode(pdf.data),jpg:jpg.data.length};
+    // Same drive: still the stored picture. Elsewhere: the picture comes back from the backup.
+    restoreBackup(full);o.kept=S.items.get(p.id).asset===p.asset&&!S.items.get(p.id).data;
+    S.items.delete(p.id);restoreBackup(full);const q=S.items.get(p.id);o.back=q.data===d&&!q.asset;
+    put({...p});__store.delete(p.asset);o.missed=(await exportEntries()).missed;o.text=missedText(o.missed);__store.set(p.asset,dataBlob(d));
+    window.__full=1;const f=await storePhoto('dog.jpg',d);o.fallback=f.data===d;remove(f.id);return o});
+  assert.equal(r.inItem,false);assert.ok(r.same&&r.kept&&r.back&&r.fallback,JSON.stringify(r));assert.equal(r.used.n,2);assert.equal(r.used.used,r.size+9);
+  assert.equal(r.pdf,'%PDF-real','the .zip has the real file');assert.equal(r.jpg,r.size);assert.deepEqual(r.missed,['cat.jpg']);assert.match(r.text,/1 could not be read and is missing: cat\.jpg/);
+  // It shows in Photos, works as a wallpaper, and deleting it frees the storage.
+  const g=page.locator('.pho button');await g.waitFor();assert.equal(await g.locator('img').getAttribute('src'),'/_blob/'+r.asset);await g.click();
+  await page.locator('.pv1 .wp').click();await page.waitForFunction(()=>settings.wall==='Custom'&&wallData());
+  await page.locator('.pv1 .dl').click();await page.locator('.pv1 .dl').click();await page.waitForFunction(a=>!__store.has(a),r.asset);assert.equal(await page.evaluate(()=>all('photo').length),0);
+  await page.evaluate(()=>{S.mode='db';S.col=null;openApp('set',{page:'storage'})});assert.match(await page.locator('.fstore').textContent(),/File storage9 B of 1\.00 GB/);
+  await page.locator('.fstore').screenshot({path:process.env.SHOT||'/dev/null',type:'png'});
+  assert.deepEqual(errors,[]);await page.close();
+});
+
+test('Your own websites: add, open, edit, remove and undo',async()=>{
+  const {page,errors}=await boot();await page.context().route(/^https:\/\/news\.example\.com/,r=>r.fulfill({contentType:'text/html',body:'site'}));
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;saveSettings();openSpot()});
+  await page.locator('[data-addsite]').click();const d=page.locator('dialog.osd');
+  for(const bad of ['','javascript:alert(1)','javascript://x.com/%0aalert(1)','data:text/html,x','not a site','https://u:p@bank.com']){await d.locator('[data-u]').fill(bad);await d.getByRole('button',{name:'Add'}).click();assert.match(await d.locator('.lerr').textContent(),/web address/,bad)}
+  await d.locator('[data-u]').fill('news.example.com/today');await d.locator('[data-n]').fill('<b>News');await d.getByRole('button',{name:'Add'}).click();
+  const ic=page.locator('#icons a.dicon',{hasText:'<b>News'});await ic.waitFor();assert.equal(await ic.getAttribute('href'),'https://news.example.com/today');
+  const [p]=await Promise.all([page.waitForEvent('popup'),ic.dblclick()]);assert.equal(p.url(),'https://news.example.com/today');await p.close();
+  await ic.click({button:'right'});await page.locator('#ctx button',{hasText:'Edit website'}).click();await d.locator('[data-n]').fill('Paper');await d.getByRole('button',{name:'Save'}).click();
+  const p2=page.locator('#icons a.dicon',{hasText:'Paper'});await p2.waitFor();await page.evaluate(()=>{pinApp('web:'+all('site')[0].id,true)});assert.equal(await page.locator('#dock a').count(),1);
+  await p2.click({button:'right'});await page.locator('#ctx button',{hasText:'Remove website'}).click();await page.waitForFunction(()=>!document.querySelector('#dock a'));assert.equal(await p2.count(),0);
+  await page.locator('.toast button',{hasText:'Undo'}).click();await p2.waitFor();
+  // A tampered backup cannot plant a shortcut that runs code, and the built-in ones cannot be edited.
+  assert.deepEqual(await page.evaluate(()=>{put({id:'evil',type:'site',name:'x',url:'javascript:alert(1)'});return [siteOf('web:evil'),sites().some(s=>s.name==='x'),siteMenu('web:gmail').length,JSON.parse(backupJSON()).items.some(i=>i.name==='Paper')]}),[null,false,0,true]);
+  await page.waitForTimeout(600);await page.reload();await p2.waitFor();assert.deepEqual(errors,[]);await page.close();
+});
+
+test('Weekly backup: off until chosen, once a week, and a failure waits a day',async()=>{
+  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{window.__saves=[];window.claude={use:async k=>k==='mcp'?{callTool:async(s,t,i)=>{__saves.push([s,t,i.title]);if(window.__fail)throw {message:'no'};return {structuredContent:{title:i.title}}}}:null}});
+  await page.goto(URL);await page.locator('#lock').getByRole('button',{name:'Skip for now'}).click();await page.waitForTimeout(300);
+  const r=await page.evaluate(async()=>{settings.toured=true;S.mode='db';S.synced=true;S.col={doc:()=>({set:async()=>{},delete:async()=>{}})};const o=[],go=async()=>{await weeklyBackup();o.push(__saves.length)};
+    await go();settings.autoBackup=true;LOCK.on=true;await go();LOCK.on=false;await go();await go();
+    settings.lastBackup-=8*864e5;settings.backupTry-=8*864e5;window.__fail=1;const before=settings.lastBackup;await go();await go();o.push(settings.lastBackup===before);
+    window.__fail=0;settings.backupTry-=2*864e5;await go();o.push(settings.lastBackup>before);return {o,first:__saves[0],notes:notes.slice(0,2).map(n=>n.text)}});
+  assert.deepEqual(r.o,[0,0,1,1,2,2,true,3,true]);assert.equal(r.first[0]+r.first[1],'Google Drivecreate_file');assert.match(r.notes[1],/did not work/);
+  await page.evaluate(()=>openApp('set',{page:'backup'}));assert.match(await page.locator('.win').last().textContent(),/Back up every week.*Last backup: (?!never)/s);
+  assert.deepEqual(errors,[]);await page.close();
+});

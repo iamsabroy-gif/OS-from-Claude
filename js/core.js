@@ -42,7 +42,7 @@ const SVG={
  brief:P('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>'),
  doc:'<svg viewBox="0 0 18 22" fill="currentColor"><path d="M2 0h9l7 7v13a2 2 0 01-2 2H2a2 2 0 01-2-2V2a2 2 0 012-2z" opacity=".25"/><path d="M11 0l7 7h-5a2 2 0 01-2-2z"/></svg>'
 };
-const tile=app=>`<span class="ico" style="background-color:${app.bg}">${SVG[app.icon]}</span>`;
+const tile=app=>`<span class="ico" style="background-color:${app.bg}">${app.letter?`<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="19" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor">${esc(app.letter)}</text></svg>`:SVG[app.icon]}</span>`;
 
 const WALLS={
  Dusk:{sky1:'#f6c37a',sky2:'#e98a5c',sun:'#fff1cf',h1:'#c45a3c',h2:'#8f3f33',h3:'#4f2a2c',stars:0},
@@ -53,7 +53,7 @@ const WALLS={
  Aurora:{sky1:'#06202a',sky2:'#1e6b5c',sun:'#d8fff0',h1:'#1d4a4a',h2:'#123236',h3:'#081a1e',stars:1}
 };
 const ACCENTS=['#e0673a','#d6416b','#2f7ae5','#1f9d6e','#8a5cf6','#c88a12'];
-const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',dockMag:true,pocket:[],name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
+const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',dockMag:true,pocket:[],name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[],autoBackup:false,lastBackup:0,backupTry:0};
 const LOCK={on:false,checked:false,after:[]};
 const lowPower=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760);
 const WALL_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -173,7 +173,7 @@ const DRIVE_CAP=100*1024*1024,LOCAL_CAP=5*1024*1024;
 const driveCap=()=>S.mode==='db'?DRIVE_CAP:LOCAL_CAP;
 const enc=new TextEncoder();
 const fmtBytes=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(b<10240?1:0)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
-const KINDS=[['file','Files','#2f7ae5'],['note','Notes','#c88a12'],['task','Tasks','#d6416b'],['event','Events','#e0a020'],['chat','Claude chats','#e0673a'],['chatlog','Past chats','#b4713e'],['memory','Claude memory','#8a5cf6'],['doc','Docs','#2f7ae5'],['sheet','Sheets','#1f9d6e'],['rule','Automations','#e0a020'],['gamestats','Games','#3b3156'],['ver','Version history','#6b675f'],['photo','Photos','#e04a3a'],['wallpaper','Wallpaper','#1f9d6e'],['settings','Settings','#8a5cf6'],['system','System','#8d877d']];
+const KINDS=[['file','Files','#2f7ae5'],['note','Notes','#c88a12'],['task','Tasks','#d6416b'],['event','Events','#e0a020'],['chat','Claude chats','#e0673a'],['chatlog','Past chats','#b4713e'],['memory','Claude memory','#8a5cf6'],['doc','Docs','#2f7ae5'],['sheet','Sheets','#1f9d6e'],['rule','Automations','#e0a020'],['site','Websites','#2f6fb5'],['gamestats','Games','#3b3156'],['ver','Version history','#6b675f'],['photo','Photos','#e04a3a'],['wallpaper','Wallpaper','#1f9d6e'],['settings','Settings','#8a5cf6'],['system','System','#8d877d']];
 let usage=null;
 // Each item's size is kept until that item is saved again, so one edit does not re-measure the whole drive.
 const itemSizes=new WeakMap();
@@ -182,6 +182,9 @@ function driveUsage(){if(usage)return usage;const by={},n={};KINDS.forEach(([k])
  for(const x of S.items.values()){const b=itemSize(x),k=x.system?'system':x.type==='folder'?'file':(by[x.type]!=null&&x.type!=='settings'?x.type:'file');by[k]+=b;n[k]++}
  by.settings=enc.encode(JSON.stringify(settings)).length;
  const used=Object.values(by).reduce((a,b)=>a+b,0);const cap=driveCap();return usage={by,n,used,cap,free:Math.max(0,cap-used)}}
+// Uploads sit in the artifact's file storage: 1 GB, apart from the drive. Two items can share one upload.
+const FILE_CAP=1024*1024*1024;
+function fileStore(){const m=new Map();for(const x of S.items.values())if(x.asset)m.set(x.asset,x.size||0);return {n:m.size,used:[...m.values()].reduce((a,b)=>a+b,0)}}
 const diskBar=u=>KINDS.map(([k,,c])=>u.by[k]?`<i style="width:${(u.by[k]/u.cap*100).toFixed(4)}%;background:${c}"></i>`:'').join('');
 // ---------- redraw on change ----------
 // changed('note') redraws what shows notes; changed() with no type redraws everything. A listener's `types` lists the item types it shows.
@@ -331,7 +334,7 @@ addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))closeMenus()});
 const WM={z:20,wins:new Map(),n:0,top:null};
 const snapEl=$('#snap');
 function openApp(id,args={}){
- if(SITES[id]){openSite(id);return null}
+ if(siteOf(id)){openSite(id);return null}
  const kid=id;if(String(id).startsWith('mini:')){args={...args,appId:id.slice(5)};id='mini'}
  if((id==='editor'||id==='code')&&args.fileId&&S.items.get(args.fileId)?.bin)id='preview';
  const app=APPS[id];if(!app)return null;

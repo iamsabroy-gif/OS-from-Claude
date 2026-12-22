@@ -24,7 +24,7 @@ async function binBlob(f){if(f.data)return dataBlob(f.data,f.mime);
  if(f.asset){const r=await fetch('/_blob/'+encodeURIComponent(f.asset));if(!r.ok)throw new Error('Could not load '+f.name+'.');return r.blob()}
  throw new Error('This file has no content.')}
 // Deleting forever also frees the stored upload, unless a duplicate still points at it.
-function binForget(f){if(!f?.asset)return;if(all('file').some(x=>x.id!==f.id&&x.asset===f.asset))return;assetsP.then(A=>A?.delete(f.asset)).catch(()=>{})}
+function binForget(f){if(!f?.asset)return;if([...all('file'),...all('photo')].some(x=>x.id!==f.id&&x.asset===f.asset))return;assetsP.then(A=>A?.delete(f.asset)).catch(()=>{})}
 
 // pdf.js 4.10 (past the 2024 font-eval hole; eval is off anyway), loaded the first time a PDF is opened.
 const PDFJS_URL='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';let pdfjsP=null;

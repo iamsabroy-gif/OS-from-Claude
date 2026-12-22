@@ -40,7 +40,7 @@ async function importEntries(list,baseFolder='',at=null){
   try{
    if(/^image\//.test(f.type)&&!/svg/.test(f.type)){
     if(keep){const p=await storePicture(f,fo(it.path));if(p.smaller)smaller++;got(p);continue}
-    const d=await shrink(f,1400,360000);if(PHOTO_RE.test(d)){const p=put({id:newId('p'),type:'photo',name:String(f.name).slice(0,80),data:d,tags:[],caption:'',created:Date.now()});photos++;if(photos<=12)tagPhoto(p.id).catch(()=>{})}else skipped.push(f.name);continue}
+    const d=await shrink(f,1400,360000);if(PHOTO_RE.test(d)){const p=await storePhoto(f.name,d);photos++;if(photos<=12)tagPhoto(p.id).catch(()=>{})}else skipped.push(f.name);continue}
    if(!keep&&/\.xlsx$/i.test(f.name)&&typeof xlsxOpen==='function'){if(f.size>10e6){big++;skipped.push(f.name);continue}const r=await xlsxOpen(f);sheetsN++;lastNote=r.note;continue}
    if(isTextFile(f)){if(f.size>2*1024*1024){big++;skipped.push(f.name);continue}const content=await f.text();if(!keep&&apps.length<5&&/\.html?$/i.test(f.name)&&isAppFile(content)){apps.push([content,f.name]);continue}got(put({id:newId(),type:'file',name:uniqueName(String(f.name).slice(0,120)),content,folder:fo(it.path)}));continue}
    try{got(await storeBinary(f,fo(it.path)))}catch(x){skipped.push(f.name);why=x.message}

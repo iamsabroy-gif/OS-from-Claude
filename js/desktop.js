@@ -33,7 +33,7 @@ function renderDock(){
    else{w.el.classList.remove('min');focus(w)}
   };
   b.oncontextmenu=e=>{e.preventDefault();const mv=k=>{const x=[...dockIds()],j=x.indexOf(id);const t=j+k;if(j<0||t<0||t>=x.length)return;[x[j],x[t]]=[x[t],x[j]];settings.dock=x;saveSettings()};
-   dockMenu(id,b,{full:true,extra:[...(pinned?[['Move left',()=>mv(-1)],['Move right',()=>mv(1)],['Unpin from dock',()=>pinApp(id,false)]]:[['Pin to dock',()=>pinApp(id,true)]]),null,deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)],['Dock settings',()=>openApp('set',{page:'appearance'})]]})};
+   dockMenu(id,b,{full:true,extra:[...(pinned?[['Move left',()=>mv(-1)],['Move right',()=>mv(1)],['Unpin from dock',()=>pinApp(id,false)]]:[['Pin to dock',()=>pinApp(id,true)]]),null,deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)],['Dock settings',()=>openApp('set',{page:'appearance'})],...siteMenu(id)]})};
   d.append(b);
  };
  ids.forEach(id=>mk(id,true));
@@ -82,14 +82,15 @@ $('#wgdisk').onclick=$('#wgbar').onclick=()=>openApp('set',{page:'storage'});
 $('#wgcal').onclick=()=>openApp('cal');$('#wgwxb').onclick=()=>openApp('weather');$('#wgmc').onclick=()=>openApp('mail');$('#wgtask').onclick=()=>openApp('tasks');
 $('#wgask').onsubmit=e=>{e.preventDefault();const i=$('input',e.target),v=i.value.trim();if(!v)return;i.value='';const w=openApp('claude');w.send?.(v)};
 const ctx=$('#ctx');
-const CTX=[['New file',()=>newFile('')],['New task',()=>openApp('tasks')],['Open Terminal',()=>openApp('term')],null,['Next wallpaper',()=>{const ks=Object.keys(WALLS);settings.wall=ks[(ks.indexOf(settings.wall)+1)%ks.length];saveSettings()}],['Show or hide widgets',()=>{settings.widgets=!settings.widgets;saveSettings()}],['Tile windows (Ctrl+Alt+T)',tileAll],['Tidy up windows',()=>{[...WM.wins.values()].forEach((w,i)=>{w.el.classList.remove('max','min');Object.assign(w.el.style,{left:(40+i*30)+'px',top:(30+i*26)+'px'})})}],null,['New folder',()=>openApp('files')],['New note',()=>openApp('notes')],null,['Change wallpaper',()=>openApp('set',{page:'appearance'})],['Storage',()=>openApp('set',{page:'storage'})],['Settings',()=>openApp('set')]];
+const CTX=[['New file',()=>newFile('')],['New task',()=>openApp('tasks')],['Open Terminal',()=>openApp('term')],null,['Next wallpaper',()=>{const ks=Object.keys(WALLS);settings.wall=ks[(ks.indexOf(settings.wall)+1)%ks.length];saveSettings()}],['Show or hide widgets',()=>{settings.widgets=!settings.widgets;saveSettings()}],['Tile windows (Ctrl+Alt+T)',tileAll],['Tidy up windows',()=>{[...WM.wins.values()].forEach((w,i)=>{w.el.classList.remove('max','min');Object.assign(w.el.style,{left:(40+i*30)+'px',top:(30+i*26)+'px'})})}],null,['New folder',()=>openApp('files')],['New note',()=>openApp('notes')],['Add website…',()=>siteDialog()],null,['Change wallpaper',()=>openApp('set',{page:'appearance'})],['Storage',()=>openApp('set',{page:'storage'})],['Settings',()=>openApp('set')]];
 // Each item: [label, action, shortcut to show]. An action of null shows the item greyed out.
 function showCtx(e,list){closeMenus();ctx.innerHTML='';ctx.dataset.for='';list.forEach(c=>{if(!c)return ctx.append(el('hr'));const b=el('button',null,c[0]);b.setAttribute('role','menuitem');if(c[2]){const k=el('kbd',null,c[2]);k.setAttribute('aria-hidden','true');b.append(k)}
   if(c[1])b.onclick=()=>{closeMenus();c[1]()};else b.setAttribute('aria-disabled','true');ctx.append(b)});
  ctx.classList.add('on');ctx.style.left=Math.max(8,Math.min(e.clientX,innerWidth-ctx.offsetWidth-8))+'px';ctx.style.top=Math.max(8,Math.min(e.clientY,innerHeight-ctx.offsetHeight-8))+'px'}
 $('#wall').oncontextmenu=$('#icons').oncontextmenu=e=>{e.preventDefault();showCtx(e,CTX)};
-setTimeout(()=>{$('#spotg').oncontextmenu=e=>{const b=e.target.closest('[data-app]');if(!b)return;e.preventDefault();const id=b.dataset.app,inD=dockIds().includes(id);showCtx(e,[[inD?'Unpin from dock':'Pin to dock',()=>{const x=[...dockIds()];inD?x.splice(x.indexOf(id),1):x.push(id);settings.dock=x;saveSettings()}],deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)]])}});
+setTimeout(()=>{$('#spotg').oncontextmenu=e=>{const b=e.target.closest('[data-app]');if(!b)return;e.preventDefault();const id=b.dataset.app,inD=dockIds().includes(id);showCtx(e,[[inD?'Unpin from dock':'Pin to dock',()=>{const x=[...dockIds()];inD?x.splice(x.indexOf(id),1):x.push(id);settings.dock=x;saveSettings()}],deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)],...siteMenu(id)])}});
 
+const ADD_SVG=P('<path d="M12 5.5v13M5.5 12h13"/>');
 const spot=$('#spot'),sq=$('#spotq'),sl=$('#spotl'),sg=$('#spotg');let sel=0,items=[];
 let spotFrom=null;
 function openSpot(){closeMenus();if(!spot.classList.contains('on'))spotFrom=document.activeElement;spot.classList.add('on');sq.value='';sel=0;drawSpot();sq.focus()}
@@ -102,9 +103,9 @@ function closeSpot(launched){if(!spot.classList.contains('on'))return;spot.class
 function drawSpot(){
  const q=sq.value.trim().toLowerCase();
  sg.style.display=q?'none':'grid';
- const launch=[...Object.values(APPS).filter(a=>a.id!=='mini'),...all('miniapp').map(miniApp),...Object.values(SITES)];
+ const launch=[...Object.values(APPS).filter(a=>a.id!=='mini'),...all('miniapp').map(miniApp),...sites()];
  sq.setAttribute('aria-expanded',String(!!q));if(!q)sq.removeAttribute('aria-activedescendant');
- if(!q){sg.innerHTML=launch.map(a=>{const n=iconEl(a);n.dataset.app=a.id;if(a.site)n.setAttribute('aria-label',siteTip(a));n.innerHTML=`${tile(a)}<span>${esc(a.name)}</span>`;return n.outerHTML}).join('');sl.innerHTML='';items=[];return}
+ if(!q){sg.innerHTML=launch.map(a=>{const n=iconEl(a);n.dataset.app=a.id;if(a.site)n.setAttribute('aria-label',siteTip(a));n.innerHTML=`${tile(a)}<span>${esc(a.name)}</span>`;return n.outerHTML}).join('')+`<button data-addsite><span class="ico" style="background-color:var(--track);color:var(--ink)">${ADD_SVG}</span><span>Add website…</span></button>`;sl.innerHTML='';items=[];return}
  const snip=t=>{t=String(t||'').replace(/\s+/g,' ');const i=t.toLowerCase().indexOf(q);return i<0?'':(i>30?'…':'')+t.slice(Math.max(0,i-30),i+70)};
  items=[...launch.filter(a=>a.name.toLowerCase().includes(q)).map(a=>({label:a.name,kind:a.site?'Website':'App',ico:tile(a),go:()=>openApp(a.id)})),
   ...chat.msgs.filter(m=>m.content&&m.content!=='Thinking…'&&String(m.content).toLowerCase().includes(q)).slice(-3).map(m=>({label:m.role==='user'?'You asked Claude':'Claude said',sub:snip(m.content),kind:'Chat',ico:tile(APPS.claude),go:()=>openApp('claude')})),
@@ -129,7 +130,7 @@ sq.onkeydown=e=>{
  if(e.key==='Enter'&&items[sel]){const it=items[sel];closeSpot(true);it.go()}
 };
 sl.onclick=e=>{const b=e.target.closest('button');if(b){const it=items[b.dataset.i];closeSpot(true);it.go()}};
-sg.onclick=e=>{const b=e.target.closest('[data-app]');if(b&&SITES[b.dataset.app])closeSpot();else if(b){closeSpot(true);openApp(b.dataset.app)}};
+sg.onclick=e=>{const b=e.target.closest('[data-app]');if(e.target.closest('[data-addsite]')){closeSpot();siteDialog()}else if(b&&siteOf(b.dataset.app))closeSpot();else if(b){closeSpot(true);openApp(b.dataset.app)}};
 spot.onclick=e=>{if(e.target===spot)closeSpot()};
 $('#diskb').onclick=()=>openApp('set',{page:'storage'});$('#store').onclick=()=>openApp('set',{page:'sync'});$('#store').setAttribute('role','button');$('#store').tabIndex=0;$('#setb').onclick=()=>openApp('set');
 $('#logo').onclick=openSpot;$('#search').onclick=openSpot;$('#clock').onclick=()=>openApp('cal');

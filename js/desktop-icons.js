@@ -5,15 +5,15 @@
 // Drag one to move it (the spot is saved), onto a folder or the Trash to file it, or into a Files window.
 const DESK_CELL={w:96,h:100},DESK_MAX=60;
 // Websites are on the desktop until removed; apps are not until added.
-const deskHasApp=id=>SITES[id]?!(settings.sitesOff||[]).includes(id):(settings.deskApps||[]).includes(id);
-function deskApp(id,on){if(SITES[id]){const l=(settings.sitesOff||[]).filter(x=>x!==id);if(!on)l.push(id);settings.sitesOff=l;saveSettings();renderIcons();return}
+const deskHasApp=id=>siteOf(id)?!(settings.sitesOff||[]).includes(id):(settings.deskApps||[]).includes(id);
+function deskApp(id,on){if(siteOf(id)){const l=(settings.sitesOff||[]).filter(x=>x!==id);if(!on)l.push(id);settings.sitesOff=l;saveSettings();renderIcons();return}
  const l=(settings.deskApps||[]).filter(x=>x!==id);if(on)l.push(id);settings.deskApps=l;saveSettings();renderIcons()}
 function deskItems(){const out=[];
  (settings.deskApps||[]).forEach(id=>{const a=APPS[id];if(a)out.push({key:'app:'+id,kind:'app',app:a,name:a.name})});
  foldersIn('').forEach(d=>out.push({key:'folder:'+d.id,kind:'folder',item:d,name:d.name}));
  visibleFiles().filter(f=>!f.folder).forEach(f=>out.push({key:'file:'+f.id,kind:'file',item:f,name:f.name}));
  // Websites come last, so they fill free places and no icon already there moves.
- return [...out.slice(0,DESK_MAX),...Object.values(SITES).filter(a=>deskHasApp(a.id)).map(a=>({key:'app:'+a.id,kind:'app',app:a,name:a.name}))]}
+ return [...out.slice(0,DESK_MAX),...sites().filter(a=>deskHasApp(a.id)).map(a=>({key:'app:'+a.id,kind:'app',app:a,name:a.name}))]}
 let deskDrag=null,deskPend=false;
 function deskGrid(){const box=$('#icons');return {cols:Math.max(1,Math.floor(box.clientWidth/DESK_CELL.w)),rows:Math.max(1,Math.floor(box.clientHeight/DESK_CELL.h))}}
 const deskPlace=(b,c,r)=>{b.style.right=(c*DESK_CELL.w)+'px';b.style.top=(r*DESK_CELL.h)+'px'};
@@ -62,7 +62,7 @@ function deskMoveTo(ids,to){ids=ids.filter(i=>S.items.get(i)?.type==='file'&&!S.
  toast(`Moved ${ids.length===1?before[0].name:ids.length+' files'} to ${to?folderName(to):'the desktop'}.`,APPS.files,null,{label:'Undo',fn:()=>before.forEach(b=>put(b))})}
 function deskIconMenu(it){
  if(it.kind==='trash')return [['Open Trash',()=>deskOpen(it)]];
- if(it.kind==='app')return [['Open '+it.name,()=>deskOpen(it)],null,['Remove from desktop',()=>deskApp(it.app.id,false)]];
+ if(it.kind==='app')return [['Open '+it.name,()=>deskOpen(it)],null,['Remove from desktop',()=>deskApp(it.app.id,false)],...siteMenu(it.app.id)];
  if(it.kind==='folder')return [['Open',()=>deskOpen(it)],null,['Move to Trash',()=>deskTrash(it)]];
  return fileMenu(it.item,[[it.item.system?'Hide':'Move to Trash',()=>deskTrash(it)]])}
 // Dragging with the mouse (or a finger): move, file into a folder, or throw away.

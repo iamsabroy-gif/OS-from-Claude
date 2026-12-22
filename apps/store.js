@@ -13,7 +13,7 @@ async function buildApp(desc,prev){
  return put({...(prev||{id:newId('a'),type:'miniapp',data:null,created:Date.now()}),name,color,desc:(prev?prev.desc+' · ':'')+String(desc).slice(0,400),opens:opens.length?opens:prev?.opens||[],html:page});
 }
 const miniApp=m=>({id:'mini:'+m.id,name:m.name,icon:'store',bg:/^#[0-9a-f]{6}$/i.test(m.color||'')?m.color:'#0f8a8a'});
-const appOf=k=>SITES[k]?SITES[k]:APPS[k]&&k!=='mini'?APPS[k]:String(k).startsWith('mini:')&&S.items.get(String(k).slice(5))?.type==='miniapp'?miniApp(S.items.get(String(k).slice(5))):null;
+const appOf=k=>siteOf(k)?siteOf(k):APPS[k]&&k!=='mini'?APPS[k]:String(k).startsWith('mini:')&&S.items.get(String(k).slice(5))?.type==='miniapp'?miniApp(S.items.get(String(k).slice(5))):null;
 const SUGGEST=['A habit tracker with streaks and a weekly grid','A flashcard deck for learning Spanish words','A split-the-bill calculator for friends','A pomodoro timer with daily stats','A dice roller and coin flipper','A packing list for trips with categories','A simple drum machine','A typing speed test'];
 APPS.store={id:'store',name:'App Store',icon:'store',bg:'#0f8a8a',w:780,h:600,render(W){
  let busy=false,editing=null,armed=null,sharing=null;
