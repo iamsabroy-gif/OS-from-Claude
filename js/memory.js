@@ -7,7 +7,7 @@ function remember(text,source){text=String(text||'').trim().slice(0,300);if(!tex
  const ms=memories();if(ms.length>=120)remove(ms[0].id);return put({id:newId('m'),type:'memory',text,at:Date.now(),source:source||'claude'})}
 function archiveChat(){const msgs=chat.msgs.filter(m=>!m.t&&!m.plan&&m.content&&m.content!=='Thinking…'&&m.content!=='Working on it…');if(!msgs.some(m=>m.role==='user'))return null;
  const first=msgs.find(m=>m.role==='user');const id=chat.logId||newId('c');const prev=S.items.get(id);
- const x=put({id,type:'chatlog',title:String(first.content).replace(/\s+/g,' ').slice(0,70),at:prev?.at||Date.now(),last:Date.now(),msgs:msgs.slice(-40).map(m=>({role:m.role,content:String(m.content).slice(0,2000),...(m.agent?{agent:1}:{})}))});
+ const x=put({id,type:'chatlog',title:String(first.content).replace(/\s+/g,' ').slice(0,70),at:prev?.at||Date.now(),last:Date.now(),seen:chat.run.seen,msgs:msgs.slice(-40).map(m=>({role:m.role,content:String(m.content).slice(0,2000),...(m.agent?{agent:1}:{})}))});
  const logs=chatlogs();logs.slice(40).forEach(l=>remove(l.id));return x}
 function memorySys(){if(settings.memory===false)return '';const ms=memories().slice(-40),cl=chatlogs().slice(0,6);let s='';
  if(ms.length)s+='\n\nWhat you remember about the user from earlier sessions (use it naturally; never mention this list unless asked):\n'+ms.map(m=>'- '+m.text).join('\n');

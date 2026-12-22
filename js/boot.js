@@ -34,4 +34,4 @@ const boot=async()=>{const known=await Promise.race([loginLoaded,new Promise(r=>
 // Test hook: only with ?test in the address, so automated tests can reach app internals.
 if(new URLSearchParams(location.search).has('test'))window.__os={APPS,WM,S};
 const hot=window.claude?.hot;
-if(hot){hot.snapshot(()=>({chat:chat.msgs.filter(m=>m.content!=='Thinking…')}));hot.ready?hot.ready(d=>{if(d?.chat?.length){chat.msgs=d.chat;chat.loaded=true}boot()}):boot()}else boot();
+if(hot){hot.snapshot(()=>({seen:chat.run.seen,chat:chat.msgs.filter(m=>m.content!=='Thinking…')}));hot.ready?hot.ready(d=>{if(d?.chat?.length){chat.msgs=d.chat;chat.run=guardNew({seen:d.seen!==false});chat.loaded=true}boot()}):boot()}else boot();

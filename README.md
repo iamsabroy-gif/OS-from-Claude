@@ -36,6 +36,12 @@ last sync, and `scripts/sync-record.sh <version>` records a sync. See `CLAUDE.md
 The artifact's manifest (`index.html`) asks Claude for full access, shortcuts, notifications and the
 menu bar, so that Claude can act on the OS and reach the connectors you turn on.
 
+## Claude and untrusted text
+
+`js/guard.js` wraps every tool Claude gets. Once Claude has read anything, a web address or search it writes needs the
+person's OK, and automations get no web at all. A new tool counts as reading unless it is listed in `GUARD_PLAIN`; one
+that sends text out to the web must be added to `GUARD_WEB`.
+
 ## Copyright
 
 Copyright © iamsabroy-gif. All rights reserved. No license is granted to copy, modify or

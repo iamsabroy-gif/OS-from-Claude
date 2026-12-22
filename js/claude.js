@@ -68,14 +68,17 @@ function claudeTools(log,plan){
  ];
 }
 const SYS=()=>{const d=new Date();return `You are Claude, the assistant built into Claude OS, a desktop operating system that runs in the user's browser. Act on the OS with your tools: files, tasks, calendar events, timers, ambient sounds, running JavaScript, opening apps (${Object.keys(APPS).filter(k=>k!=='editor'&&k!=='mini').join(', ')}), building new mini-apps with the App Store (build_app), appearance and notifications. Deleting a file moves it to the Trash. You can search and read the web (web_search, read_webpage) and check the weather; use them when the user asks about anything current. When the user asks you to make, save, plan, schedule, remind or organise something, do it with the tools instead of only describing it. Keep replies short and friendly, plain text, no markdown headings or tables; simple dashes for lists are fine. Today is ${d.toDateString()} (${ymd(d)}), local time ${pad(d.getHours())}:${pad(d.getMinutes())}. Open windows: ${[...WM.wins.values()].map(w=>w.app.name).join(', ')||'none'}. Files: ${visibleFiles().slice(0,60).map(f=>f.name+(f.folder?' (in '+folderName(f.folder)+')':'')).join(', ')||'none'}. Notes: ${all('note').length}. Open tasks: ${all('task').filter(t=>!t.done&&!t.parent).slice(0,15).map(t=>t.title+(t.due?' (due '+t.due+')':'')).join('; ')||'none'}. Today's events: ${all('event').filter(e=>e.date===ymd(d)).sort(evSort).map(e=>(e.time||'all day')+' '+e.title).join('; ')||'none'}. Folders: ${folders().map(f=>f.name).join(', ')||'none'}. Installed mini-apps: ${all('miniapp').map(a=>a.name).join(', ')||'none'}. Desktop ${WM.desk+1} of ${WM.ndesk}.${settings.name?' The user\'s name is '+settings.name+'.':''}${memorySys()}${sys27()}${WM.top?.ctx&&settings.ctxShare!==false?'\n\nOn screen now, in '+WM.top.app.name+':\n'+WM.top.ctx().slice(0,3000):''}`};
-async function askClaude(messages,{onText,log,signal,plan}={}){
+async function askClaude(messages,{onText,log,signal,plan,run=guardNew()}={}){
  const s=await getSample();
- const msgs=messages.map((m,i)=>i===0?{role:'user',content:SYS()+'\n\n---\n\n'+m.content}:m);
- const r=await s(msgs,{tools:claudeTools(log,plan),onText,signal,modelTier:settings.tier,cache:false});
+ run.no=false;run.said=messages.filter(m=>m.role==='user').map(m=>m.content).join('\n');
+ // What is on screen goes along with the question, so it counts as read.
+ if(WM.top?.ctx&&settings.ctxShare!==false)run.seen=true;
+ const msgs=messages.map((m,i)=>i===0?{role:'user',content:SYS()+guardSys(run)+'\n\n---\n\n'+m.content}:m);
+ const r=await s(msgs,{tools:guardTools(claudeTools(log,plan),run),onText,signal,modelTier:settings.tier,cache:false});
  return r.text||'';
 }
 
-const chat={msgs:[],busy:false,loaded:false,mode:'chat'};
+const chat={msgs:[],busy:false,loaded:false,mode:'chat',run:guardNew()};
 let dict=null,tts=null;
 window.claude?.use?.('dictation').then(d=>{dict=d;$$('.mic').forEach(b=>b.hidden=!d)}).catch(()=>{});
 window.claude?.use?.('tts').then(t=>{tts=t;$$('.spk').forEach(b=>b.hidden=!t)}).catch(()=>{});
@@ -93,8 +96,8 @@ function startVoice(target){
  dict.start().catch(e=>{if(e?.code==='not_granted')toast('Microphone access was turned down, so voice input is off.')});
 }
 function speak(text){if(!settings.speak||!tts||!text)return;tts.speak(String(text).slice(0,2000)).catch(()=>{})}
-function saveChat(){if(settings.remember===false)return;put({id:'chat',type:'chat',msgs:chat.msgs.filter(m=>m.content!=='Thinking…').slice(-60).map(m=>m.t?{t:String(m.t).slice(0,200)}:m.plan?{plan:m.plan}:{role:m.role,content:String(m.content||'').slice(0,8000),...(m.agent?{agent:1,prompt:String(m.prompt||'').slice(0,1500)}:{})})})}
-function loadChat(){if(chat.loaded||chat.busy||chat.msgs.length)return;const c=S.items.get('chat');if(!c||!Array.isArray(c.msgs))return;chat.loaded=true;chat.msgs=c.msgs.filter(m=>m&&(m.t||Array.isArray(m.plan)||m.role==='user'||m.role==='assistant'));WM.wins.get('claude')?.redraw?.()}
+function saveChat(){if(settings.remember===false)return;put({id:'chat',type:'chat',seen:chat.run.seen,msgs:chat.msgs.filter(m=>m.content!=='Thinking…').slice(-60).map(m=>m.t?{t:String(m.t).slice(0,200)}:m.plan?{plan:m.plan}:{role:m.role,content:String(m.content||'').slice(0,8000),...(m.agent?{agent:1,prompt:String(m.prompt||'').slice(0,1500)}:{})})})}
+function loadChat(){if(chat.loaded||chat.busy||chat.msgs.length)return;const c=S.items.get('chat');if(!c||!Array.isArray(c.msgs))return;chat.loaded=true;chat.run=guardNew({seen:c.seen!==false});chat.msgs=c.msgs.filter(m=>m&&(m.t||Array.isArray(m.plan)||m.role==='user'||m.role==='assistant'));WM.wins.get('claude')?.redraw?.()}
 APPS.claude={id:'claude',name:'Claude',icon:'claude',bg:'var(--acc)',w:460,h:600,render(W,args){
  W.body.innerHTML=`<div class="chat"></div><form class="composer"><button type="button" class="btn mic" aria-label="Talk to Claude" title="Talk (Ctrl+Alt+V)" ${dict?'':'hidden'}>${SVG.mic}</button><textarea rows="1" placeholder="Ask Claude, or tell it what to do" aria-label="Message"></textarea><button class="btn pri snd" aria-label="Send">Send</button></form><div class="tb" style="border:0;border-top:1px solid var(--line);padding:4px 10px;justify-content:space-between"><div class="seg mode"><button type="button" data-m="chat">Chat</button><button type="button" data-m="agent" title="Give Claude a goal and it works through the steps on its own">Agent</button></div><span style="display:flex;gap:2px"><button class="ib spk" type="button" ${tts?'':'hidden'}></button><button class="ib hi" type="button">History</button><button class="ib nc" type="button">New chat</button></span></div>`;
  const list=$('.chat',W.body),ta=$('textarea',W.body),form=$('form',W.body),btn=$('.snd',form);
@@ -119,7 +122,7 @@ APPS.claude={id:'claude',name:'Claude',icon:'claude',bg:'var(--acc)',w:460,h:600
   chat.loaded=true;
   let hist=chat.msgs.filter(m=>!m.t&&!m.plan&&m!==live&&m.content).map(m=>({role:m.role,content:m.prompt||m.content})).slice(-24);
   while(hist.length&&hist[0].role!=='user')hist.shift();
-  try{live.content=(await askClaude(hist,{onText:({text})=>{live.content=text;draw()},log:n=>{chat.msgs.splice(chat.msgs.indexOf(live),0,{t:n});draw()},plan:st=>{if(!pm){pm={plan:st};chat.msgs.splice(chat.msgs.indexOf(live),0,pm)}else pm.plan=st;draw()}}))||'Done.';speak(live.content)}
+  try{live.content=(await askClaude(hist,{run:chat.run,onText:({text})=>{live.content=text;draw()},log:n=>{chat.msgs.splice(chat.msgs.indexOf(live),0,{t:n});draw()},plan:st=>{if(!pm){pm={plan:st};chat.msgs.splice(chat.msgs.indexOf(live),0,pm)}else pm.plan=st;draw()}}))||'Done.';speak(live.content)}
   catch(e){live.content=errText(e)}
   chat.busy=false;btn.disabled=false;draw();ta.focus();saveChat();
   if(agent&&(WM.top!==W||document.hidden))toast(String(live.content).slice(0,160),APPS.claude,'Agent finished',{label:'Open',fn:()=>openApp('claude'),go:'claude'});
@@ -132,11 +135,11 @@ APPS.claude={id:'claude',name:'Claude',icon:'claude',bg:'var(--acc)',w:460,h:600
  form.onsubmit=e=>{e.preventDefault();send(ta.value)};
  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(ta.value)}};
  ta.oninput=()=>{ta.style.height='44px';ta.style.height=Math.min(ta.scrollHeight,140)+'px'};
- $('.nc',W.body).onclick=()=>{if(!chat.busy){archiveChat();chat.logId=null;chat.msgs=[];chat.loaded=true;saveChat();draw()}};
+ $('.nc',W.body).onclick=()=>{if(!chat.busy){archiveChat();chat.logId=null;chat.run=guardNew();chat.msgs=[];chat.loaded=true;saveChat();draw()}};
  const hist=()=>{let h=$('.hist',W.body);if(h){h.remove();return}h=el('div','hist');W.body.style.position='relative';W.body.append(h);
   const dr=()=>{const ls=chatlogs();h.innerHTML=`<div class="tb"><b style="flex:1">Past chats</b><button class="btn" data-h="close">Done</button></div><div class="lst">${ls.map(c=>`<div><button class="o" data-o="${esc(c.id)}"><b style="font-weight:500">${esc(c.title)}</b><div class="mut" style="font-size:12px">${esc(new Date(c.last||c.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))} · ${c.msgs?.length||0} messages</div></button><button class="ib" data-d="${esc(c.id)}" aria-label="Delete">✕</button></div>`).join('')||'<div class="empty">No past chats yet. Press New chat to keep one here.</div>'}</div>`};
   h.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.h){h.remove();return}if(b.dataset.d){remove(b.dataset.d);dr();return}
-   if(b.dataset.o&&!chat.busy){const c=S.items.get(b.dataset.o);if(!c)return;archiveChat();chat.logId=c.id;chat.msgs=(c.msgs||[]).map(m=>({...m}));chat.loaded=true;saveChat();h.remove();draw()}};dr()};
+   if(b.dataset.o&&!chat.busy){const c=S.items.get(b.dataset.o);if(!c)return;archiveChat();chat.logId=c.id;chat.run=guardNew({seen:c.seen!==false});chat.msgs=(c.msgs||[]).map(m=>({...m}));chat.loaded=true;saveChat();h.remove();draw()}};dr()};
  $('.hi',W.body).onclick=hist;
  W.onArgs=a=>{if(a?.prompt)send(a.prompt)};
  draw();setTimeout(()=>ta.focus(),50);W.onArgs(args);
