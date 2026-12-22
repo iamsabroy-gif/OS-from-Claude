@@ -22,5 +22,5 @@ function swOpen(dir,appOnly){
 function swClose(go){const o=$('#sw');o?.classList.remove('on');if(SW.on&&go){const w=SW.list[SW.i];if(w&&WM.wins.has(w.key)){if(w.desk!==WM.desk)switchDesk(w.desk);w.el.classList.remove('min');focus(w);renderDock()}}SW.on=false;SW.app=null}
 // Lay windows out in a grid over the work area. tileAll does every visible window on this desktop.
 function tileWins(ws){if(!ws.length)return;const n=ws.length,cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),WA=workArea(),H=WA.h,Wd=WA.w-8;
- ws.forEach((w,i)=>{const c=i%cols,r=Math.floor(i/cols);w.el.classList.remove('max');Object.assign(w.el.style,{left:WA.x+4+c*Wd/cols+'px',top:4+r*(H-4)/rows+'px',width:Wd/cols-6+'px',height:(H-4)/rows-6+'px'})})}
+ ws.forEach((w,i)=>{const c=i%cols,r=Math.floor(i/cols);glide(w,()=>{w.el.classList.remove('max');Object.assign(w.el.style,{left:WA.x+4+c*Wd/cols+'px',top:4+r*(H-4)/rows+'px',width:Wd/cols-6+'px',height:(H-4)/rows-6+'px'})})})}
 function tileAll(){tileWins([...WM.wins.values()].filter(w=>w.desk===WM.desk&&!w.el.classList.contains('min')))}

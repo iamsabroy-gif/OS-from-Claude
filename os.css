@@ -643,8 +643,8 @@ html.bigcur input,html.bigcur textarea,html.bigcur [contenteditable]{cursor:text
 #ov .ovp{width:100%;max-height:120px;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--bg) 45%,#1b1a1f);overflow:hidden}
 #ov .ovp .ico{width:44px;height:44px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #ov .ovc.min .ovp{opacity:.55}
-#ov .ovc b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
-#ov .ovc small{font-size:12px;color:rgba(255,255,255,.7)}
+#ov .ovc>b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+#ov .ovc>small{font-size:12px;color:rgba(255,255,255,.7)}
 #ov .ovx{position:absolute;top:2px;right:2px;color:#fff;background:rgba(0,0,0,.45);border-radius:50%;opacity:0;width:26px;height:26px;min-height:0;min-width:0;padding:0}
 #ov .ovw:hover .ovx,#ov .ovw:focus-within .ovx{opacity:1}
 #ov .ovx:hover{background:#d4453a}
@@ -655,3 +655,91 @@ html.bigcur input,html.bigcur textarea,html.bigcur [contenteditable]{cursor:text
 .brw iframe.pg{flex:1;width:100%;border:0;background:#fff;color-scheme:light}
 .tb .vw[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 @media(max-width:700px){.tb .hide-s{display:none}}
+
+/* ---------- v3: windows, dock and menus that move like a desktop ---------- */
+:root{--thumb:light-dark(#fff,#5a5751);--track:light-dark(rgba(60,50,40,.09),rgba(255,255,255,.09));--sh:0 24px 60px rgba(30,14,8,.32),0 2px 8px rgba(30,14,8,.14),0 0 0 .5px rgba(0,0,0,.14)}
+/* windows */
+.win{border-radius:13px;animation:pop .2s cubic-bezier(.2,.8,.3,1)}
+.win:not(.top){box-shadow:0 10px 30px rgba(30,14,8,.2),0 0 0 .5px rgba(0,0,0,.1)}
+.win.leaving{display:flex!important;pointer-events:none}
+.win>header{height:42px;border-bottom-color:transparent;background:linear-gradient(light-dark(rgba(255,255,255,.55),rgba(255,255,255,.05)),transparent)}
+.win:not(.top)>header{background:none}
+.lights button{display:grid;place-items:center;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.16);transition:filter .1s}
+.lights button::before{font:700 11px/1 system-ui,sans-serif;color:rgba(0,0,0,.6);opacity:0}
+.lights .c::before{content:"×"}.lights .m::before{content:"−"}.lights .x::before{content:"+"}
+.lights:hover button::before,.lights button:focus-visible::before{opacity:1}
+.lights:hover .c{background:#f0605a}.lights:hover .m{background:#f5bd3f}.lights:hover .x{background:#3fc451}
+.lights button:active{filter:brightness(.8)}
+#snap{border-radius:13px;background:color-mix(in srgb,var(--acc) 16%,rgba(255,255,255,.18));border:2px solid color-mix(in srgb,var(--acc) 70%,#fff);transition:all .16s cubic-bezier(.2,.8,.3,1)}
+/* dock */
+#dock{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#dock:not(.fit),#dock.fit::before{background:var(--glass);backdrop-filter:blur(28px) saturate(1.7);-webkit-backdrop-filter:blur(28px) saturate(1.7);box-shadow:0 12px 40px rgba(30,14,8,.28),inset 0 0 0 1px light-dark(rgba(255,255,255,.5),rgba(255,255,255,.12)),0 0 0 .5px rgba(0,0,0,.2)}
+#dock.fit{overflow:visible!important}
+#dock.fit::before{content:"";position:absolute;z-index:-1;inset:0 calc(-1*var(--m2,0px)) 0 calc(-1*var(--m1,0px));border-radius:inherit}
+html.dock-left #dock.fit::before,html.dock-right #dock.fit::before{inset:calc(-1*var(--m1,0px)) 0 calc(-1*var(--m2,0px))}
+html.hc #dock.fit::before{border:2px solid var(--ink)}
+#dock.mag .ico{transition:none}
+/* the gap between two icons belongs to them */
+#dock>button::before{content:"";position:absolute;inset:0 -3.5px}
+html.dock-left #dock>button::before,html.dock-right #dock>button::before{inset:-3.5px 0}
+#dock button:active .ico{filter:brightness(.78)}
+#dock .ico{border-radius:13px}
+#dock button.run::after{width:4px;height:4px;opacity:.85}
+#dock button.allmin::after{background:transparent;box-shadow:inset 0 0 0 1px var(--ink);width:5px;height:5px}
+#dock button.allmin .ico{opacity:.72}
+#dtip{position:fixed;left:0;top:0;z-index:9300;pointer-events:none;padding:4px 11px;border-radius:8px;background:var(--win);color:var(--ink);font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.18);opacity:0;visibility:hidden}
+#dtip.on{opacity:1;visibility:visible}
+/* top bar menus */
+#bar .mb{font-weight:500;height:26px;border-radius:6px}
+#bar #appname{font-weight:700}
+#bar .mb.on{background:var(--acc);color:#fff}
+#ctx{border-radius:11px;padding:5px;box-shadow:0 14px 44px rgba(30,14,8,.28),0 0 0 .5px rgba(0,0,0,.16);animation:none}
+#ctx button{padding:6px 11px;border-radius:7px;min-height:30px}
+#ctx>button{display:flex;align-items:center;justify-content:space-between;gap:28px}
+#ctx kbd{font:inherit;font-size:12.5px;color:var(--mut);background:none;border:0;padding:0;box-shadow:none}
+#ctx button:hover kbd,#ctx button:focus-visible kbd{color:inherit;opacity:.85}
+#ctx button:focus-visible{background:var(--acc);color:#fff;outline:none}
+#ctx button[aria-disabled]{color:var(--mut);opacity:.6;cursor:default}
+#ctx button[aria-disabled]:hover,#ctx button[aria-disabled]:focus-visible{background:var(--hov);color:var(--mut)}
+/* controls */
+.btn{border-radius:8px;background:light-dark(#fff,#3a3834);border-color:light-dark(rgba(60,40,20,.16),rgba(255,255,255,.08));box-shadow:0 1px 1.5px rgba(0,0,0,.07)}
+.btn:hover{filter:none;background:light-dark(#f7f3ee,#45423d)}
+.btn:active{filter:brightness(.93)}
+.btn.pri{background:linear-gradient(color-mix(in srgb,var(--acc) 90%,#fff),var(--acc));border-color:transparent}
+.btn.pri:hover{background:var(--acc)}
+.seg{border:0;padding:2px;gap:1px;background:var(--track);border-radius:9px}
+.seg button{border-radius:7px;min-height:30px;padding:4px 13px}
+.seg button:not(.on):hover{background:var(--hov)}
+.seg button.on{background:var(--thumb);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.08)}
+.inp:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 38%,transparent);outline-offset:0;border-color:var(--acc)}
+.setw nav,.notes nav{background:light-dark(rgba(120,90,60,.07),rgba(255,255,255,.035))}
+.setw nav button{border-radius:8px;min-height:34px;padding:5px 9px}
+.flist tbody tr:nth-child(even) td{background:light-dark(rgba(90,60,30,.028),rgba(255,255,255,.022))}
+.flist td{border-bottom:0}
+.wg{background:light-dark(rgba(250,248,245,.8),rgba(32,27,25,.8));border-radius:18px;padding:14px 16px;border-color:light-dark(rgba(255,255,255,.35),rgba(255,255,255,.08))}
+#widgets{gap:10px}
+.wg h4 .ib{font-size:12.5px;min-height:24px;padding:2px 6px;margin-right:-6px}
+/* switcher and all windows */
+#sw{border-radius:22px;padding:16px;box-shadow:0 24px 70px rgba(0,0,0,.4),inset 0 0 0 1px light-dark(rgba(255,255,255,.4),rgba(255,255,255,.12))}
+#sw div .ico{width:62px;height:62px;border-radius:16px}
+#sw div.on{outline:0;background:light-dark(rgba(0,0,0,.13),rgba(255,255,255,.17))}
+#sw div.on span{font-weight:600}
+#ov{background:rgba(24,16,18,.72);backdrop-filter:blur(26px) saturate(1.3);-webkit-backdrop-filter:blur(26px) saturate(1.3)}
+html.lite #ov{background:rgba(24,18,20,.98)}
+#ov.on{animation:ovin .16s ease-out}
+@keyframes ovin{from{opacity:0}}
+#ov .ovg{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:26px 34px}
+#ov .ovl{display:flex;flex-wrap:wrap;gap:14px}
+#ov .ovw{width:clamp(200px,23vw,330px);animation:ovup .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes ovup{from{transform:scale(1.06);opacity:0}}
+#ov .ovc{background:none;padding:8px}
+#ov .ovc:hover,#ov .ovc:focus-visible{background:rgba(255,255,255,.12)}
+#ov .ovp{position:relative;display:block;max-height:230px;background:none;overflow:visible}
+#ov .ovc>b,#ov .ovc>small{justify-self:center}
+#ov .empty{width:100%}
+#ov .ovp .shot{position:absolute!important;inset:0 auto auto 0!important;min-width:0;min-height:0;max-width:none;transform-origin:0 0;animation:none!important;pointer-events:none;content-visibility:visible!important;border-radius:14px;color:var(--ink);text-align:left;font-weight:400;background:var(--solid);box-shadow:0 20px 60px rgba(0,0,0,.45)!important}
+.shot .lights .c{background:#f0605a}.shot .lights .m{background:#f5bd3f}.shot .lights .x{background:#3fc451}
+.shotf{flex:1;display:grid;place-items:center;background:var(--win2)}
+#ov .shotf .ico{width:96px;height:96px;border-radius:24px}
+@media(max-width:700px){#ov .ovw{width:calc(50vw - 30px)}#ov .ovg{gap:16px}.win>header{height:46px}#bar{overflow:hidden}}
+@media(max-width:900px){#bar .mb[data-m=edit],#bar .mb[data-m=file]{display:none}}

@@ -35,6 +35,7 @@ APPS.set={id:'set',name:'Settings',icon:'set',bg:'#6b675f',w:780,h:600,render(W,
    <div class="card"><b>Dock</b><div class="mut" style="font-size:13px">The dock shows your pinned apps and anything that is open. Find every other app with the search button, Ctrl+K, or by typing on the desktop.</div>
     <div class="row"><b>Position</b>${seg('dockPos',[['bottom','Bottom'],['left','Left'],['right','Right']])}</div>
     <div class="row"><b>Size</b>${seg('dockSize',[['s','Small'],['m','Medium'],['l','Large']])}</div>
+    <div class="row"><div><b>Magnify icons</b><div class="mut" style="font-size:13px">Icons grow as you point at them.</div></div>${seg('dockMag',[[true,'On'],[false,'Off']])}</div>
     <div class="row"><div><b>Auto-hide</b><div class="mut" style="font-size:13px">Windows get the whole screen. Move the pointer to the edge to show the dock.</div></div>${seg('dockHide',[[false,'Off'],[true,'On']])}</div>
     <div class="row"><div><b>Clicking an app with several windows</b><div class="mut" style="font-size:13px">A number on the icon shows how many windows it has.</div></div>${seg('dockMulti',[['list','Show the list'],['cycle','Step through them']])}</div>
     <div class="row"><b>Type on the desktop to search</b>${seg('typeSearch',[[false,'Off'],[true,'On']])}</div>

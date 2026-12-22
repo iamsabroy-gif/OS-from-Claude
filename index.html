@@ -22,7 +22,11 @@
 
 <nav id="bar">
  <button id="logo" aria-label="Open launcher"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5l2.2 7.1 7.3-.8-6 4.3 3.1 6.7L12 14.4l-6.6 4.4 3.1-6.7-6-4.3 7.3.8z"/></svg>Claude OS</button>
- <span id="appname" class="hide-s">Desktop</span>
+ <button id="appname" class="mb hide-s" data-m="app">Desktop</button>
+ <button class="mb hide-s" data-m="file">File</button>
+ <button class="mb hide-s" data-m="edit">Edit</button>
+ <button class="mb hide-s" data-m="window">Window</button>
+ <button class="mb hide-s" data-m="help">Help</button>
  <button id="ovb" aria-label="Show all windows" title="Show all windows (Ctrl+Alt+O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></button>
  <span id="desks" class="hide-s"></span>
  <span class="sp"></span>
@@ -86,6 +90,8 @@
 <script src="apps/settings.js"></script>
 <script src="js/window-switcher.js"></script>
 <script src="js/windows.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/menubar.js"></script>
 <script src="js/desktop.js"></script>
 <script src="js/keyboard.js"></script>
 <script src="js/desktop-icons.js"></script>

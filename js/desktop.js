@@ -7,7 +7,7 @@ function dockKeyOf(w){return w.kid||w.app.id}
 function pinApp(id,on){const x=[...dockIds()];const j=x.indexOf(id);if(on&&j<0)x.push(id);if(!on&&j>=0)x.splice(j,1);settings.dock=x;saveSettings()}
 function renderDock(){
  const d=$('#dock');if(!d)return;d.innerHTML='';const ids=dockIds();
- const sb=el('button','dall');sb.innerHTML=`<span class="ico" style="background:var(--acc);color:#fff">${SRCH}</span>`;sb.setAttribute('aria-label','Search apps');sb.title='Search apps (Ctrl+K, or just start typing)';
+ const sb=el('button','dall');sb.innerHTML=`<span class="ico" style="background-color:#6b7280">${SRCH}</span>`;sb.dataset.dock='';sb.dataset.tip='Search apps';sb.setAttribute('aria-label','Search apps');
  sb.onclick=()=>openSpot();sb.oncontextmenu=e=>{e.preventDefault();showCtx(e,[['Search apps',()=>openSpot()],['Dock settings',()=>openApp('set',{page:'appearance'})]])};
  d.append(sb,el('span','sep'));
  const runKeys=[...new Set([...WM.wins.values()].map(dockKeyOf))].filter(k=>appOf(k)&&!ids.includes(k));
@@ -15,7 +15,7 @@ function renderDock(){
   const a=appOf(id);
   const b=el('button');b.innerHTML=tile(a);if(!pinned)b.classList.add('unp');
   const ws=appWins(id),n=ws.length;if(n)b.classList.add('run');
-  const lbl=a.name+(n>1?', '+n+' windows':n?', open':'');b.setAttribute('aria-label',lbl);b.title=lbl;
+  const lbl=a.name+(n>1?', '+n+' windows':n?', open':'');b.setAttribute('aria-label',lbl);b.dataset.dock=id;b.dataset.tip=a.name;if(n&&ws.every(w=>w.el.classList.contains('min')))b.classList.add('allmin');
   if(n>1){b.insertAdjacentHTML('beforeend',`<i class="wn" aria-hidden="true">${n>9?'9+':n}</i>`);if(settings.dockMulti!=='cycle')b.setAttribute('aria-haspopup','menu')}
   // A click that lands while this app's list is open just closes it (the pointerdown already did).
   b.onpointerdown=()=>{b._open=$('#ctx').classList.contains('on')&&$('#ctx').dataset.for===id};
@@ -35,6 +35,7 @@ function renderDock(){
  };
  ids.forEach(id=>mk(id,true));
  if(runKeys.length){d.append(el('span','sep'));runKeys.forEach(id=>mk(id,false))}
+ dockFit();
  document.documentElement.classList.toggle('dock-empty',![...WM.wins.values()].some(w=>w.desk===WM.desk&&!w.el.classList.contains('min')));
 }
 function workArea(){
@@ -79,7 +80,9 @@ $('#wgcal').onclick=()=>openApp('cal');$('#wgwxb').onclick=()=>openApp('weather'
 $('#wgask').onsubmit=e=>{e.preventDefault();const i=$('input',e.target),v=i.value.trim();if(!v)return;i.value='';const w=openApp('claude');w.send?.(v)};
 const ctx=$('#ctx');
 const CTX=[['New file',()=>newFile('')],['New task',()=>openApp('tasks')],['Open Terminal',()=>openApp('term')],null,['Next wallpaper',()=>{const ks=Object.keys(WALLS);settings.wall=ks[(ks.indexOf(settings.wall)+1)%ks.length];saveSettings()}],['Show or hide widgets',()=>{settings.widgets=!settings.widgets;saveSettings()}],['Tile windows (Ctrl+Alt+T)',tileAll],['Tidy up windows',()=>{[...WM.wins.values()].forEach((w,i)=>{w.el.classList.remove('max','min');Object.assign(w.el.style,{left:(40+i*30)+'px',top:(30+i*26)+'px'})})}],null,['New folder',()=>openApp('files')],['New note',()=>openApp('notes')],null,['Change wallpaper',()=>openApp('set',{page:'appearance'})],['Storage',()=>openApp('set',{page:'storage'})],['Settings',()=>openApp('set')]];
-function showCtx(e,list){closeMenus();ctx.innerHTML='';list.forEach(c=>{if(!c)return ctx.append(el('hr'));const b=el('button',null,c[0]);b.setAttribute('role','menuitem');b.onclick=()=>{closeMenus();c[1]()};ctx.append(b)});
+// Each item: [label, action, shortcut to show]. An action of null shows the item greyed out.
+function showCtx(e,list){closeMenus();ctx.innerHTML='';ctx.dataset.for='';list.forEach(c=>{if(!c)return ctx.append(el('hr'));const b=el('button',null,c[0]);b.setAttribute('role','menuitem');if(c[2]){const k=el('kbd',null,c[2]);k.setAttribute('aria-hidden','true');b.append(k)}
+  if(c[1])b.onclick=()=>{closeMenus();c[1]()};else b.setAttribute('aria-disabled','true');ctx.append(b)});
  ctx.classList.add('on');ctx.style.left=Math.max(8,Math.min(e.clientX,innerWidth-ctx.offsetWidth-8))+'px';ctx.style.top=Math.max(8,Math.min(e.clientY,innerHeight-ctx.offsetHeight-8))+'px'}
 $('#wall').oncontextmenu=$('#icons').oncontextmenu=e=>{e.preventDefault();showCtx(e,CTX)};
 setTimeout(()=>{$('#spotg').oncontextmenu=e=>{const b=e.target.closest('[data-app]');if(!b)return;e.preventDefault();const id=b.dataset.app,inD=dockIds().includes(id);showCtx(e,[[inD?'Unpin from dock':'Pin to dock',()=>{const x=[...dockIds()];inD?x.splice(x.indexOf(id),1):x.push(id);settings.dock=x;saveSettings()}],deskHasApp(id)?['Remove from desktop',()=>deskApp(id,false)]:['Add to desktop',()=>deskApp(id,true)]])}});
@@ -184,7 +187,7 @@ $('#lock .lf').onsubmit=async e=>{e.preventDefault();const i=$('#lock input');co
 let lastAct=Date.now();['pointerdown','keydown','wheel'].forEach(t=>addEventListener(t,()=>{if(!LOCK.on)lastAct=Date.now()},{passive:true,capture:true}));
 setInterval(()=>{if(!LOCK.on&&+settings.autolock>0&&Date.now()-lastAct>settings.autolock*60000)lockNow();if(!document.hidden)drawLock()},15000);
 const greet=()=>{const h=new Date().getHours(),n=(settings.name||'').trim();return n?`Good ${h<5?'evening':h<12?'morning':h<17?'afternoon':'evening'}, ${n}`:''};
-const tick=()=>{const d=new Date();$('#clock').textContent=d.toLocaleString([], tOpt(settings.clockDate===false?{hour:'numeric',minute:'2-digit'}:{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
+const tick=()=>{const d=new Date();$('#clock').textContent=d.toLocaleString([], tOpt(settings.clockDate===false||innerWidth<=700?{hour:'numeric',minute:'2-digit'}:{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
  $('#wgt').textContent=d.toLocaleTimeString([], tOpt({hour:'numeric',minute:'2-digit',second:undefined}));$('#wgd').textContent=(greet()?greet()+' · ':'')+d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});drawLock()};
 let tickN=0;tick();setInterval(()=>{if(!document.hidden&&(settings.clockSecs||++tickN%10===0))tick()},1000);
 drawDesks();

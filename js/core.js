@@ -53,7 +53,7 @@ const WALLS={
  Aurora:{sky1:'#06202a',sky2:'#1e6b5c',sun:'#d8fff0',h1:'#1d4a4a',h2:'#123236',h3:'#081a1e',stars:1}
 };
 const ACCENTS=['#e0673a','#d6416b','#2f7ae5','#1f9d6e','#8a5cf6','#c88a12'];
-const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
+const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',dockMag:true,name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
 const LOCK={on:false,checked:false};
 const lowPower=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760);
 const WALL_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -188,7 +188,9 @@ const on=(W,fn,types,always)=>{const run=()=>{if(!always&&winHidden(W))(W.stale=
  S.listeners.add(run);const prev=W.onClose;W.onClose=()=>{S.listeners.delete(run);W.stale=null;prev?.()}};
 function freshWin(W){const s=W.stale;if(!s)return;W.stale=null;s.forEach(fn=>{try{fn()}catch(e){console.error(e)}})}
 // Windows come back in several ways (dock, switcher, desktops, tiling), so watch for it in one place.
-const winSeen=new MutationObserver(l=>l.forEach(m=>{const W=m.target._W;if(W?.stale&&!winHidden(W))freshWin(W)}));
+// The same watch drives the animations: js/motion.js is told once per window what its classes were before.
+const winSeen=new MutationObserver(l=>{const was=new Map();l.forEach(m=>{const W=m.target._W;if(W&&!was.has(W))was.set(W,new Set((m.oldValue||'').split(/\s+/)))});
+ was.forEach((c,W)=>{if(W.stale&&!winHidden(W))freshWin(W);winMoved(W,c)})});
 function persist(x){
  itemSizes.delete(x);
  if(S.mode==='db'){if(x.system)return;clearTimeout(S.timers[x.id]);SYNC.pend.set(x.id,'set');S.timers[x.id]=setTimeout(()=>dbWrite(x.id),500);syncUI()}else lsSave();
@@ -325,10 +327,12 @@ function openApp(id,args={}){
  const WA=workArea(),vw=WA.w,vh=WA.h-8,cnt=WM.wins.size%6;
  const w=Math.min(app.w||640,vw-24),h=Math.min(app.h||460,vh-10);
  win.style.width=w+'px';win.style.height=h+'px';
- win.style.left=WA.x+Math.max(8,Math.min((vw-w)/2+cnt*30-60,vw-w-8))+'px';
+ // Open clear of the widgets when there is room beside them.
+ const wg=$('#widgets'),x0=wg&&settings.widgets&&wg.offsetWidth?wg.offsetLeft+wg.offsetWidth+8-WA.x:0,room=vw-x0-100>=w?x0:0,rw=vw-room-(room?100:0);
+ win.style.left=WA.x+Math.max(8,Math.min(room+Math.max(room?8:0,(rw-w)/2-(room?0:60))+cnt*30,vw-w-8))+'px';
  win.style.top=Math.max(8,Math.min((vh-h)/2+cnt*26-40,vh-h))+'px';
  const W={key,app,kid,desk:WM.desk,el:win,body:$('.body',win),title:t=>{$('h2',win).textContent=t}};
- W.title(app.name);win._W=W;winSeen.observe(win,{attributes:true,attributeFilter:['class']});
+ W.title(app.name);win._W=W;winSeen.observe(win,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
  WM.wins.set(key,W);$('#wins').append(win);
  win.addEventListener('pointerdown',()=>focus(W),true);
  $('.c',win).onclick=e=>{e.stopPropagation();closeWin(W)};
@@ -339,18 +343,20 @@ function openApp(id,args={}){
  hd.oncontextmenu=e=>{e.preventDefault();showCtx(e,winMenu(W))};
  hd.onpointerdown=e=>{
   if(e.target.closest('button')||innerWidth<=700)return;
-  if(win.classList.contains('max')){const r=e.clientX/innerWidth;win.classList.remove('max');win.style.left=(e.clientX-win.offsetWidth*r)+'px';win.style.top='0px'}
-  const sx=e.clientX-win.offsetLeft,sy=e.clientY-win.offsetTop;hd.setPointerCapture(e.pointerId);let zone=null;
+  if(win.classList.contains('max')){W.dragging=true;const r=e.clientX/innerWidth;win.classList.remove('max');win.style.left=(e.clientX-win.offsetWidth*r)+'px';win.style.top='0px'}
+  W.anim?.cancel();W.dragging=true;const sx=e.clientX-win.offsetLeft,sy=e.clientY-win.offsetTop;hd.setPointerCapture(e.pointerId);let zone=null;
   hd.onpointermove=m=>{
    win.style.left=Math.max(-win.offsetWidth+80,Math.min(m.clientX-sx,innerWidth-80))+'px';win.style.top=Math.max(0,Math.min(m.clientY-sy,innerHeight-120))+'px';
    const ed=settings.snapDrag===false?'':m.clientX<10?'l':m.clientX>innerWidth-10?'r':'';zone=ed?(m.clientY<innerHeight*.22?'t'+ed:m.clientY>innerHeight*.72?'b'+ed:ed):m.clientY<40&&settings.snapDrag!==false?'t':null;
    if(zone){const b=snapRect(zone);Object.assign(snapEl.style,{display:'block',top:b.top+2+'px',height:b.height-4+'px',left:b.left+2+'px',width:b.width-4+'px'})}else snapEl.style.display='none';
   };
-  hd.onpointerup=()=>{hd.onpointermove=null;snapEl.style.display='none';if(zone)snapWin(W,zone)};
+  hd.onpointerup=hd.onpointercancel=()=>{W.dragging=false;hd.onpointermove=null;snapEl.style.display='none';if(zone)snapWin(W,zone)};
  };
+ // A window opened over another steps down and right of it, so both title bars show.
+ const under=WM.top?.el;if(under&&!winHidden(WM.top)&&!under.classList.contains('max')){const l=under.offsetLeft+30,t=under.offsetTop+32;if(l+w<=WA.x+vw-4&&t+h<=vh){win.style.left=l+'px';win.style.top=t+'px'}}
  addResize(W);
  app.render(W,args);
- focus(W);renderDock();
+ focus(W);renderDock();dockBounce(dockKeyOf(W));
  return W;
 }
 // The window menu: right-click a title bar, or an empty part of a window.
@@ -372,7 +378,8 @@ function addResize(W){const win=W.el;
    h.onpointerup=h.onpointercancel=()=>{h.onpointermove=null;win.classList.remove('rzing');dispatchEvent(new Event('resize'))}}}}
 function snapRect(z){const WA=workArea(),H=WA.h,X=WA.x,half=WA.w/2,hh=(H-4)/2;if(z==='t')return {top:4,left:X+4,width:WA.w-8,height:H-8};
  const r=z.endsWith('r'),q=z.length===2;return {top:q&&z[0]==='b'?4+hh:4,left:X+(r?half+2:4),width:half-6,height:q?hh-4:H-8}}
-function snapWin(W,zone){const win=W.el;win.classList.remove('min');if(zone==='t'){win.classList.add('max');focus(W);return}
+function snapWin(W,zone){glide(W,()=>snapTo(W,zone))}
+function snapTo(W,zone){const win=W.el;win.classList.remove('min');if(zone==='t'){win.classList.add('max');focus(W);return}
  win.classList.remove('max');const b=snapRect(zone);Object.assign(win.style,{top:b.top+'px',height:b.height+'px',left:b.left+'px',width:b.width+'px'});focus(W)}
 function cycleWin(dir){const ws=[...WM.wins.values()].filter(w=>w.desk===WM.desk).sort((a,b)=>b.el.style.zIndex-a.el.style.zIndex);if(!ws.length)return;const w=ws.length===1?ws[0]:dir>0?ws[ws.length-1]:ws[1];
  w.el.classList.remove('min');focus(w)}
@@ -387,7 +394,7 @@ WM.desk=0;WM.ndesk=1;
 function drawDesks(){const d=$('#desks');d.innerHTML='';
  if(WM.ndesk>1)for(let i=0;i<WM.ndesk;i++){const b=el('button',i===WM.desk?'cur':'',String(i+1));b.title='Desktop '+(i+1)+' (right-click to remove)';b.setAttribute('aria-label','Desktop '+(i+1));b.onclick=()=>switchDesk(i);b.oncontextmenu=e=>{e.preventDefault();showCtx(e,[['Remove desktop '+(i+1),()=>removeDesk(i)]])};d.append(b)}
  if(WM.ndesk<4){const b=el('button',null,'+');b.title='New desktop (Ctrl+Alt+D)';b.setAttribute('aria-label','New desktop');b.onclick=addDesk;d.append(b)}}
-function switchDesk(n){n=Math.max(0,Math.min(WM.ndesk-1,n));WM.desk=n;WM.wins.forEach(w=>w.el.classList.toggle('off',w.desk!==n));pickTop();drawDesks();renderDock()}
+function switchDesk(n){n=Math.max(0,Math.min(WM.ndesk-1,n));WM.dir=n<WM.desk?-1:1;WM.desk=n;WM.wins.forEach(w=>w.el.classList.toggle('off',w.desk!==n));pickTop();drawDesks();renderDock()}
 function addDesk(){if(WM.ndesk>=4)return;WM.ndesk++;switchDesk(WM.ndesk-1);toast('Desktop '+WM.ndesk+'. Switch with Ctrl+Alt+[ and ].',APPS.set,'Desktops')}
 function removeDesk(n){if(WM.ndesk<2)return;WM.wins.forEach(w=>{if(w.desk===n)w.desk=0;else if(w.desk>n)w.desk--});WM.ndesk--;switchDesk(WM.desk>n?WM.desk-1:Math.min(WM.desk,WM.ndesk-1))}
 function moveToDesk(W,n){if(n>=WM.ndesk){if(WM.ndesk>=4)return;WM.ndesk++;n=WM.ndesk-1}W.desk=n;switchDesk(n);W.el.classList.remove('min');focus(W)}

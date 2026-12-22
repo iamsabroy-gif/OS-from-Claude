@@ -50,7 +50,20 @@ function drawDockMenu(focusAt){
 
 // ---------- Show all windows ----------
 // A full-screen grid of every window, grouped by app, minimized ones and other desktops included.
-const OV={from:null};
+const OV={from:null,shots:new Map()};
+// A still copy of a window for its card. Frames are left out (a copied frame would start its page again), and names and ids are
+// dropped so a copied radio button or label cannot affect the real one.
+function winShot(W){
+ if(OV.shots.has(W.key))return OV.shots.get(W.key);
+ freshWin(W);const n=W.el.cloneNode(true),src=W.el;n.className='win shot';n.removeAttribute('aria-label');n.setAttribute('aria-hidden','true');n.inert=true;
+ const pic=[...src.querySelectorAll('canvas')];n.querySelectorAll('canvas').forEach((c,i)=>{try{c.getContext('2d')?.drawImage(pic[i],0,0)}catch(e){}});
+ const sel=[...src.querySelectorAll('select')];n.querySelectorAll('select').forEach((s,i)=>{s.selectedIndex=sel[i].selectedIndex});
+ n.querySelectorAll('iframe,video,audio').forEach(f=>{const d=el('div','shotf');d.innerHTML=tile(appOf(dockKeyOf(W))||W.app);f.replaceWith(d)});
+ n.querySelectorAll('.rz').forEach(x=>x.remove());n.querySelectorAll('[id],[name]').forEach(x=>{x.removeAttribute('id');x.removeAttribute('name')});
+ OV.shots.set(W.key,n);return n}
+function winSize(W){const WA=workArea();return innerWidth<=700?{w:innerWidth,h:innerHeight-114}:W.el.classList.contains('max')?{w:WA.w,h:WA.h}:{w:parseFloat(W.el.style.width)||640,h:parseFloat(W.el.style.height)||460}}
+function drawShots(){$$('#ov .ovp').forEach(p=>{const W=WM.wins.get(p.closest('.ovc').dataset.k);if(!W)return;const {w,h}=winSize(W),n=winShot(W),s=Math.min(p.clientWidth/w,p.clientHeight/h);
+ n.style.cssText=`width:${w}px!important;height:${h}px!important;transform:translate(${(p.clientWidth-w*s)/2}px,${(p.clientHeight-h*s)/2}px) scale(${s})`;p.append(n)})}
 function overviewOn(){return !!$('#ov')?.classList.contains('on')}
 function toggleOverview(){overviewOn()?closeOverview():openOverview()}
 function openOverview(){
@@ -73,7 +86,7 @@ function openOverview(){
    if(e.key==='Tab'){const f=focusables(o);if(!f.length)return;const i=f.indexOf(document.activeElement);
     if(e.shiftKey&&i<=0){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}})}
  OV.from=document.activeElement;closeMenus();closeSpot();if(SW.on)swClose(false);
- $('.ovq',o).value='';drawOverview();o.classList.add('on');$('#ovb')?.classList.add('on');$('.ovq',o).focus();
+ $('.ovq',o).value='';o.classList.add('on');drawOverview();$('#ovb')?.classList.add('on');$('.ovq',o).focus();
 }
 function drawOverview(focusAt){
  const o=$('#ov');if(!o)return;const q=$('.ovq',o).value.trim().toLowerCase(),all=byZ([...WM.wins.values()]);
@@ -81,15 +94,15 @@ function drawOverview(focusAt){
  const desks=new Set(all.map(w=>w.desk)).size;
  $('.ovn',o).textContent=all.length?all.length+' window'+(all.length>1?'s':'')+(desks>1?' on '+desks+' desktops':''):'';
  const card=w=>{const t=winTitle(w),tag=winTag(w),cur=w===WM.top&&!w.el.classList.contains('min'),
-   r=w.el.getBoundingClientRect(),ar=w.el.classList.contains('max')||!r.width||!r.height?innerWidth/innerHeight:r.width/r.height;
-  return `<div class="ovw"><button class="ovc${cur?' cur':''}${w.el.classList.contains('min')?' min':''}" data-k="${esc(w.key)}" aria-label="${esc(t+(tag?', '+tag:'')+(cur?', in front':''))}"><span class="ovp" style="--bg:${esc(w.app.bg)};aspect-ratio:${Math.max(.6,Math.min(2.2,ar)).toFixed(2)}">${tile(w.app)}</span><b>${esc(t)}</b><small>${esc(tag||(cur?'In front':WM.ndesk>1?'Desktop '+(w.desk+1):'\u00a0'))}</small></button><button class="ib ovx" data-x="${esc(w.key)}" tabindex="-1" aria-label="Close ${esc(t)}" title="Close window">✕</button></div>`};
+   {w:sw,h:sh}=winSize(w);
+  return `<div class="ovw"><button class="ovc${cur?' cur':''}${w.el.classList.contains('min')?' min':''}" data-k="${esc(w.key)}" aria-label="${esc(t+(tag?', '+tag:'')+(cur?', in front':''))}"><span class="ovp" style="aspect-ratio:${Math.max(.6,Math.min(2.2,sw/sh)).toFixed(2)}"></span><b>${esc(t)}</b><small>${esc(tag||(cur?'In front':WM.ndesk>1?'Desktop '+(w.desk+1):'\u00a0'))}</small></button><button class="ib ovx" data-x="${esc(w.key)}" tabindex="-1" aria-label="Close ${esc(t)}" title="Close window">✕</button></div>`};
  const html=[...groups].map(([k,ws])=>{const a=appOf(k)||ws[0].app,l=ws.filter(w=>!q||(winTitle(w)+' '+a.name+' '+winTag(w)).toLowerCase().includes(q));
   return l.length?`<section><h3>${tile(a)}<span>${esc(a.name)}</span><small class="mut">${l.length}</small></h3><div class="ovl">${l.map(card).join('')}</div></section>`:''}).join('');
- $('.ovg',o).innerHTML=html||`<div class="empty">${all.length?'No window matches.':'No windows are open.'}</div>`;
+ $('.ovg',o).innerHTML=html||`<div class="empty">${all.length?'No window matches.':'No windows are open.'}</div>`;drawShots();
  if(focusAt!=null){const cs=[...$$('#ov .ovc')];(cs[Math.min(focusAt,cs.length-1)]||$('.ovq',o)).focus()}
 }
 function closeOverview(chose){const o=$('#ov');if(!o?.classList.contains('on'))return;o.classList.remove('on');$('#ovb')?.classList.remove('on');
- const b=OV.from;OV.from=null;if(!chose&&b?.isConnected&&b!==document.body)b.focus()}
+ const b=OV.from;OV.from=null;OV.shots.clear();$('.ovg',o).innerHTML='';if(!chose&&b?.isConnected&&b!==document.body)b.focus()}
 $('#ovb').onclick=toggleOverview;
 // While the switcher is up, Left and Right step through it either way.
 addEventListener('keydown',e=>{if(SW.on&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){e.preventDefault();e.stopPropagation();swOpen(e.key==='ArrowRight'?1:-1)}},true);

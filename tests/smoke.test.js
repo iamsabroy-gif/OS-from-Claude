@@ -725,3 +725,81 @@ test('Browser: Back keeps the last ten pages',async()=>{
   assert.deepEqual(errors,[]);
   await page.close();
 });
+
+// ---------- windows, dock and menus that move like a desktop ----------
+test('Minimize shrinks a window into the dock and the dock brings it back; reduced motion skips the animation',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);openApp('notes')});await page.waitForTimeout(400);
+  const w=page.locator('.win.top'),icon=page.locator('#dock button[data-dock="notes"]');
+  await w.locator('.m').click();
+  assert.equal(await page.evaluate(()=>__os.WM.wins.get('notes').el.classList.contains('min')),true,'minimized at once, whatever the animation is doing');
+  await page.waitForFunction(()=>!__os.WM.wins.get('notes').anim);
+  assert.equal(await page.evaluate(()=>getComputedStyle(__os.WM.wins.get('notes').el).display),'none');
+  assert.match(await icon.getAttribute('class'),/allmin/);
+  await icon.click();
+  await page.waitForFunction(()=>{const W=__os.WM.wins.get('notes');return !W.anim&&W.el.classList.contains('top')&&getComputedStyle(W.el).display==='flex'});
+  assert.doesNotMatch(await icon.getAttribute('class'),/allmin/);
+  // Zoom and back again leaves the window where it was.
+  const box=()=>page.evaluate(()=>{const r=__os.WM.top.el.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)});
+  const still=()=>page.waitForFunction(()=>!__os.WM.top.anim);
+  await still();const a=await box();await page.locator('.win.top .x').click();await still();assert.ok((await box())[2]>1300);
+  await page.locator('.win.top .x').click();await still();assert.deepEqual(await box(),a);
+  await page.evaluate(()=>{settings.motion='reduce';applySettings()});await page.locator('.win.top .m').click();
+  assert.equal(await page.evaluate(()=>!!__os.WM.wins.get('notes').anim),false);
+  assert.deepEqual(errors,[]);await page.close();
+});
+
+test('Dock: icons magnify and name themselves, and the one under the pointer is the one you get',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w)});await page.waitForTimeout(250);
+  const ids=await page.locator('#dock>button').evaluateAll(l=>l.map(b=>{const r=b.getBoundingClientRect();return [b.dataset.dock,r.left+r.width/2,r.top+25]}));
+  for(const [id,x,y] of ids){await page.mouse.move(x-12,y);await page.mouse.move(x+14,y,{steps:3});await page.waitForTimeout(260);
+    assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).closest('button')?.dataset.dock,[x+14,y]),id)}
+  await page.mouse.move(ids[2][1],ids[2][2]);await page.waitForTimeout(260);
+  assert.ok(await page.locator('#dock .ico').nth(2).evaluate(i=>i.getBoundingClientRect().width)>66);
+  assert.equal(await page.locator('#dtip.on').textContent(),'Files');
+  await page.mouse.move(600,300);await page.waitForTimeout(400);
+  assert.equal(Math.round(await page.locator('#dock .ico').nth(2).evaluate(i=>i.getBoundingClientRect().width)),50);
+  assert.equal(await page.locator('#dtip.on').count(),0);
+  assert.deepEqual(errors,[]);await page.close();
+});
+
+test('Top bar menus follow the front app; arrows move between them; Edit undoes in the app',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);openApp('calc');openApp('notes')});await page.waitForTimeout(300);
+  assert.equal(await page.locator('#appname').textContent(),'Notes');
+  await page.locator('#appname').click();await page.waitForTimeout(60);
+  const items=()=>page.locator('#ctx.on [role=menuitem]').allTextContents();
+  assert.ok((await items()).includes('Quit Notes'));
+  await page.keyboard.press('ArrowRight');assert.ok((await items()).some(t=>t.startsWith('Close window')));
+  await page.locator('#bar [data-m=window]').hover();assert.ok((await items()).includes('✓ Notes')||(await items()).some(t=>t.startsWith('✓ Notes')));
+  await page.locator('#ctx button',{hasText:'Calculator'}).click();
+  assert.equal(await page.evaluate(()=>__os.WM.top.app.id),'calc');
+  // A second click on the same title closes the menu.
+  await page.locator('#bar [data-m=help]').click();await page.locator('#bar [data-m=help]').click();
+  assert.equal(await page.locator('#ctx.on').count(),0);assert.equal(await page.locator('#bar .mb.on').count(),0);
+  await page.evaluate(()=>openApp('notes'));await page.locator('.win.top .nn').click();
+  await page.keyboard.press('End');await page.keyboard.type('zzz');
+  await page.locator('#bar [data-m=edit]').click();await page.locator('#ctx button',{hasText:'Undo'}).click();
+  assert.doesNotMatch(await page.locator('.win.top textarea').inputValue(),/zzz/);
+  await page.locator('#appname').click();await page.locator('#ctx button',{hasText:'Quit Notes'}).click();
+  assert.equal(await page.evaluate(()=>__os.WM.wins.has('notes')),false);
+  assert.deepEqual(errors,[]);await page.close();
+});
+
+test('Show all windows shows live previews that cannot disturb the real windows',async()=>{
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);put({id:'pv',type:'note',body:'Preview me'});openApp('notes',{noteId:'pv'});openApp('browser');openApp('auto');openApp('calc').el.classList.add('min')});
+  await page.waitForTimeout(500);
+  const ids=()=>page.evaluate(()=>[...document.querySelectorAll('[id]')].map(x=>x.id).length-new Set([...document.querySelectorAll('[id]')].map(x=>x.id)).size);
+  const checked=()=>page.evaluate(()=>document.querySelectorAll('#wins input:checked').length);
+  const i=await ids(),c=await checked();
+  await page.keyboard.press('Control+Alt+o');await page.waitForTimeout(300);
+  assert.equal(await page.locator('#ov .shot').count(),4);
+  assert.ok((await page.locator('#ov .shot').evaluateAll(l=>l.map(s=>s.getBoundingClientRect()).map(r=>r.width>90&&r.height>90))).every(Boolean),'every preview has a size, the minimized one too');
+  assert.equal(await page.locator('#ov .shot iframe').count(),0);
+  assert.equal(await page.locator('#ov .shot textarea').evaluateAll(l=>l.some(t=>t.value==='Preview me')),true);
+  assert.equal(await ids(),i);assert.equal(await checked(),c);
+  await page.keyboard.press('Escape');assert.equal(await page.locator('.shot').count(),0);
+  assert.deepEqual(errors,[]);await page.close();
+});
