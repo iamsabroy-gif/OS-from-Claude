@@ -4,7 +4,7 @@
     "title": "Claude OS",
     "url": "https://claude.ai/artifact/EikZd8r6EsSWuijmu5J8jp"
   },
-  "synced_version": "1797929931-eb74",
+  "synced_version": "1797936289-990b",
   "files": {
     "index.html": "95f7bfe681393781b13527a84d905544e2a26ac67bbd958931484c563f522e04",
     "os.css": "c85886d088d959c0c146c19e6bec6c93d2e6b203d4be5e03d786a95564a46693",
@@ -34,7 +34,7 @@
     "js/windows.js": "a72fb34cc710905bad2453536904478ac7254ab981652d789e724dd39b3e1215",
     "js/desktop.js": "a8783711a90981083e9653f2f776c379fdc351aa1bc6a678d417907e72225ae9",
     "js/keyboard.js": "b3b64fb04753afb2478e1a85f9d226cfaa2d9161a74ac3d80869ea00c0fc7bed",
-    "js/desktop-icons.js": "feee394936800cfd76eb8c54829d7fc7a275b9a3c8d585d56bdcd078ae5f5a4d",
+    "js/desktop-icons.js": "e7138e86d850d72a60d58a20ebc1db9f6e2f169593f683465ac40842704a07fe",
     "js/languages.js": "2eecef3bc350ee0bf4ee203ba55a8fb3f4426b763abff2cd2afaf6541b3b1b0b",
     "js/accessibility.js": "7bdc5e95542972d63e7ff6596d187a148325b5b27a08ace74b9d15e2c1959ed1",
     "apps/automations.js": "7ba28f53aad96db19ee472a8de3b2960f98fa628881c66088fe6315c3a16a5d7",
@@ -47,7 +47,7 @@
     "apps/recorder.js": "a572e728be94faa9da27c359686ebeb59c776dfe2db5c134a5547cfa9caf93d7",
     "apps/developer.js": "487133a0a996204e8f8097d09382cbaebdd51fd7adfb4457823702c8812f7a97",
     "js/settings-pages.js": "19c2dadec05d7599e58a049ab9fca60098770d9609c441c9770efd2a83579fcf",
-    "js/import.js": "8f17e687ee6f0adfbc8bcba4a843b6065be5bc8f941129aead12217b07207080",
+    "js/import.js": "9e78f248cb4c1d386608ad898539295bd3438fde6a698bac5c516d0cb219e28d",
     "apps/history.js": "e52165c3f771b26be9b27cb2fe4a90321ab12833fc2a1c8988bee7f64546f1b9",
     "js/connectors.js": "e45392ac09888c7494716bf4d3d92d8318fea1a604e6ca6bb50bb2b478222a20",
     "apps/help.js": "7d250049b7d05cd548d1cfd5c6a8d9334e9dc8ffaf414799721af4d09997e646",
