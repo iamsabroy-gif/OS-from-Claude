@@ -921,6 +921,29 @@ test('Dropping a folder from the computer keeps it whole, lands where it was dro
   assert.deepEqual(errors,[]);await page.close();
 });
 
+test('A file dropped just as the desktop changes under the pointer is not lost',async t=>{
+  const fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'race-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  for(const n of ['one.txt','two.txt'])fs.writeFileSync(path.join(dir,n),n);
+  const {page,errors}=await boot();
+  await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;settings.deskPos={'file:u':[3,2]};saveSettings();put({id:'u',type:'file',name:'under.txt',content:'',folder:''})});
+  const icon=page.locator('#icons [data-key="file:u"]');await icon.waitFor();await page.waitForTimeout(300);
+  const b=await icon.boundingBox(),x=Math.round(b.x+b.width/2),y=Math.round(b.y+b.height/2),cdp=await page.context().newCDPSession(page);
+  const drag=(type,n)=>cdp.send('Input.dispatchDragEvent',{type,x,y,data:{items:[],files:[path.join(dir,n)],dragOperationsMask:1}});
+  const has=n=>page.waitForFunction(n=>visibleFiles().some(f=>f.name===n),n,{timeout:5000});
+  // The icon under the pointer is due to be redrawn: that waits for the drop, then happens.
+  await drag('dragEnter','one.txt');await drag('dragOver','one.txt');
+  const kept=await page.evaluate(()=>{const n=document.querySelector('#icons [data-key="file:u"]');put({...S.items.get('u'),name:'renamed.txt'});renderIcons();return n.isConnected});
+  assert.ok(kept,'the icon being dropped on stays until the drop');
+  await drag('drop','one.txt');await has('one.txt');await page.locator('#icons .dicon',{hasText:'renamed.txt'}).waitFor();
+  // Something new appears under the pointer, so the browser asks again with dragenter alone.
+  await drag('dragEnter','two.txt');await drag('dragOver','two.txt');
+  await page.evaluate(([x,y])=>{const d=document.createElement('div');d.style.cssText=`position:fixed;left:${x-20}px;top:${y-20}px;width:40px;height:40px;z-index:99999`;document.body.append(d)},[x,y]);await page.waitForTimeout(100);
+  await drag('drop','two.txt');await has('two.txt');
+  // A drag that leaves without a word does not freeze the desktop.
+  await drag('dragEnter','one.txt');await page.evaluate(()=>put({...S.items.get('u'),name:'later.txt'}));await page.locator('#icons .dicon',{hasText:'later.txt'}).waitFor({timeout:5000});
+  assert.deepEqual(errors,[]);await page.close();
+});
+
 // ---------- apps from other people ----------
 test('Apps from a file: review before installing, no network, and only the files the person picks',async t=>{
   const fs=require('fs'),os=require('os'),path=require('path'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'app-'));

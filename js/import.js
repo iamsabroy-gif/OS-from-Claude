@@ -67,7 +67,8 @@ function pickImport(folder,dirs){const i=document.createElement('input');i.type=
   $('b',ov).textContent=d?'Drop to put in '+d.name:'Drop files or folders here';$('span',ov).textContent=d?'Everything you drop stays together in this folder.':'A folder keeps everything inside it. Loose pictures go to Photos, Excel workbooks to Sheets, and app files can be installed.'};
  const off=()=>{depth=0;ov.classList.remove('on');say(null);document.documentElement.classList.remove('dnd')};
  say(null);
- addEventListener('dragenter',e=>{if(!hasFiles(e)||LOCK.on)return;depth++;document.documentElement.classList.add('dnd');if(!e.target.closest?.('section.win'))ov.classList.add('on')});
+ // Accepted here as well as in dragover: if what is under the pointer changes right before the drop, the browser asks only here, and a no loses the drop.
+ addEventListener('dragenter',e=>{if(!hasFiles(e)||LOCK.on)return;e.preventDefault();e.dataTransfer.dropEffect='copy';depth++;document.documentElement.classList.add('dnd');if(!e.target.closest?.('section.win'))ov.classList.add('on')});
  addEventListener('dragleave',e=>{if(!hasFiles(e))return;depth=Math.max(0,depth-1);if(!depth)off()});
  addEventListener('dragover',e=>{if(!hasFiles(e)||LOCK.on)return;const inWin=e.target.closest?.('section.win'),t=fold(e);ov.classList.toggle('on',!inWin);if(t!==over)say(t);if(!e.defaultPrevented){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
  addEventListener('drop',async e=>{const t=fold(e);off();if(e.defaultPrevented||!hasFiles(e)||LOCK.on)return;e.preventDefault();

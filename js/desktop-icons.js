@@ -14,8 +14,14 @@ function deskItems(){const out=[];
 let deskDrag=null,deskPend=false;
 function deskGrid(){const box=$('#icons');return {cols:Math.max(1,Math.floor(box.clientWidth/DESK_CELL.w)),rows:Math.max(1,Math.floor(box.clientHeight/DESK_CELL.h))}}
 const deskPlace=(b,c,r)=>{b.style.right=(c*DESK_CELL.w)+'px';b.style.top=(r*DESK_CELL.h)+'px'};
+// While something is dragged over the page (files from the computer, rows from Files) the icons stay as they are: a drop on an
+// icon that was just replaced reaches nothing, and is lost. It runs out by itself, as a drag that leaves the page may not say so.
+let dragSeen=-1e9,dragWait=0;const DRAG_HOLD=600;
+['dragenter','dragover'].forEach(t=>addEventListener(t,()=>{dragSeen=performance.now()},true));
+['drop','dragend'].forEach(t=>addEventListener(t,()=>{dragSeen=-1e9},true));
 function renderIcons(){
  if(deskDrag){deskPend=true;return}
+ clearTimeout(dragWait);const hold=dragSeen+DRAG_HOLD-performance.now();if(hold>0){dragWait=setTimeout(renderIcons,hold);return}
  const box=$('#icons'),{cols,rows}=deskGrid(),pos=settings.deskPos||{},taken=new Set(),items=deskItems(),tr=trashed().length;
  // Redraw only when something on the desktop changed, so hover and focus are not lost on every save.
  const sig=JSON.stringify([cols,rows,pos,tr,settings.clickOpen,items.map(it=>[it.key,it.name,it.item?.bin?binLabel(it.item):''])]);if(sig===box._sig&&box.childElementCount)return;box._sig=sig;
