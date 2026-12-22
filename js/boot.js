@@ -9,7 +9,7 @@ const TOUR=[
  {sel:'#logo',title:'Launcher',text:'Press Ctrl or Cmd + K to find any app, file, note or setting, or to ask Claude.'},
  {sel:'#ccb',title:'Control centre',text:'Quick switches for theme, sounds, do not disturb and more.'},
  {sel:'#store',title:'Everywhere you go',text:'Claude OS syncs to your Claude account, keeps working offline, and Claude remembers what matters to you. Click here to see sync and your devices.'},
- {sel:'#setb',title:'Make it yours',text:'Themes, animated wallpapers, backups, installing as a desktop app, and your lock screen PIN are all in Settings.'}];
+ {sel:'#setb',title:'Make it yours',text:'Themes, animated wallpapers, backups, installing as a desktop app, and your login are all in Settings.'}];
 let tourI=0;
 function startTour(){closeMenus();closeSpot();let t=$('#tour');if(!t){t=el('div');t.id='tour';t.setAttribute('role','dialog');t.setAttribute('aria-label','Tour');t.innerHTML='<div class="hole"></div><div class="tc"><h3></h3><p></p><div class="row"><span></span><button class="btn" data-t="skip">Skip</button><button class="btn" data-t="back">Back</button><button class="btn pri" data-t="next">Next</button></div></div>';document.body.append(t);
  t.onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const a=b.dataset.t;if(a==='skip'||(a==='next'&&tourI>=TOUR.length-1)){endTour();return}tourI+=a==='next'?1:-1;drawTour()};t.onkeydown=e=>{if(e.key==='Escape')endTour()}}
@@ -25,8 +25,12 @@ addEventListener('resize',()=>{if($('#tour.on'))drawTour()});
 S.listeners.add(()=>{const u=driveUsage();$('#disktxt').textContent=fmtBytes(u.free)+' free'});
 renderIcons.types=['file','folder'];S.listeners.add(renderIcons);S.listeners.add(renderWidgets);S.listeners.add(applyWall);
 notesLoad();bellUI();initStorage();loadChat();syncUI();
-setTimeout(()=>{LOCK.checked=true},15000);
-const boot=()=>{setTimeout(()=>{$('#boot').classList.add('off');setTimeout(()=>$('#boot').remove(),600)},matchMedia('(prefers-reduced-motion: reduce)').matches?0:250);setTimeout(()=>trashed().filter(f=>Date.now()-f.trashed>30*864e5).forEach(f=>remove(f.id,true)),8000);if(!WM.wins.size)openApp('claude');setTimeout(()=>{if(!settings.toured)startTour();else morningCheck()},3000);setTimeout(remindTick,20000)};
+// Keep the start-up picture until it is known whether to ask for a password, so the desktop is never shown first.
+const boot=async()=>{const known=await Promise.race([loginLoaded,new Promise(r=>setTimeout(r,loginExpected()?20000:4000))]);
+ if(known&&!settings.loginAsked&&!settings.pin)loginSetup();
+ setTimeout(()=>{const b=$('#boot');b.classList.add('off');setTimeout(()=>b.remove(),600)},matchMedia('(prefers-reduced-motion: reduce)').matches?0:250);
+ setTimeout(()=>trashed().filter(f=>Date.now()-f.trashed>30*864e5).forEach(f=>remove(f.id,true)),8000);
+ afterLogin(()=>{if(!WM.wins.size)openApp('claude');setTimeout(()=>afterLogin(()=>{if(!settings.toured)startTour();else morningCheck()}),3000);setTimeout(remindTick,20000)})};
 // Test hook: only with ?test in the address, so automated tests can reach app internals.
 if(new URLSearchParams(location.search).has('test'))window.__os={APPS,WM,S};
 const hot=window.claude?.hot;

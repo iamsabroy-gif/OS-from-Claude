@@ -54,7 +54,7 @@ const WALLS={
 };
 const ACCENTS=['#e0673a','#d6416b','#2f7ae5','#1f9d6e','#8a5cf6','#c88a12'];
 const settings={wall:'Dusk',acc:'#e0673a',theme:'auto',tier:'default',hidden:[],widgets:true,dnd:false,lite:'auto',remember:true,dock:null,dockMulti:'list',dockMag:true,pocket:[],name:'',avatar:'',pin:'',autolock:0,lockStart:false,speak:false,city:'',units:'C',anim:false,brief:'ask',briefDay:'',remind:10,gcal:false,toured:false,taskDay:'',memory:true,quiet:'',mailNotify:true,wg:{},lang:'en',hc:false,textSize:100,motion:'auto',focusRing:false,sr:false,autos:true,ctxShare:true,conn:{},dockPos:'bottom',dockSize:'m',dockHide:false,typeSearch:true,clickOpen:'double',snapDrag:true,cursor:'normal',bright:100,night:false,clock24:'auto',clockSecs:false,clockDate:true,deskPos:{},deskApps:[]};
-const LOCK={on:false,checked:false};
+const LOCK={on:false,checked:false,after:[]};
 const lowPower=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<760);
 const WALL_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const wallData=()=>{const im=S.items.get('wallpaper');return im&&WALL_RE.test(im.data||'')?im.data:''};
@@ -72,7 +72,7 @@ function applySettings(){
  document.documentElement.classList.toggle('lite',settings.lite==='on'||(settings.lite==='auto'&&lowPower));
  try{applyA11y();applyLang()}catch(e){}
  applyWall();applyAnim();applyDockLayout();renderDock();
- if(!LOCK.checked&&settings.pin&&settings.lockStart){LOCK.checked=true;lockNow()}
+ if(LOCK.checked)loginMark();
  tick();
  changed();
 }
@@ -231,7 +231,7 @@ async function initStorage(){
  try{
   const [db,user]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);
   const uid=await user?.id?.();
-  if(!db||!uid)return;
+  if(!db||!uid)return loginReady();
   S.db=db;S.col=db.collection('data/users/'+uid);
   $('#store').textContent='Syncing…';
   const t=setTimeout(()=>{if(!S.synced)$('#store').textContent=navigator.onLine?'Sync is slow…':'Offline · saved'},10000);
@@ -254,9 +254,11 @@ async function initStorage(){
    if(!snap.metadata.fromCache&&!S.synced){S.synced=true;seen.add('*');
     for(const x of S.items.values())if(!x.system&&!snap.docs.some(d=>d.id===x.id))persist(x);
     try{localStorage.removeItem(LSK)}catch(e){}deviceSeen();syncFlush()}
+   // Settings from the account's own copy, or a full answer from the server: now it is known whether to ask for a password.
+   if(!snap.metadata.fromCache||snap.docs.some(d=>d.id==='settings'))loginReady();
    syncUI();seen.forEach(t=>changed(t));
-  },()=>{clearTimeout(t);S.mode='local';$('#store').textContent='Saved in this browser';changed()});
- }catch(e){}
+  },()=>{loginReady();clearTimeout(t);S.mode='local';$('#store').textContent='Saved in this browser';changed()});
+ }catch(e){loginReady()}
 }
 
 const notes=[];
@@ -300,6 +302,8 @@ function drawCC(){
   <button class="tile ${settings.widgets?'on':''}" data-k="widgets"><b>Widgets</b><span>${settings.widgets?'Shown':'Hidden'}</span></button>
   <button class="tile ${SND.on?'on':''}" data-k="snd"><b>Focus sounds</b><span>${SND.on?'Playing':'Silent'}</span></button>
   <button class="tile" data-k="lock"><b>Lock screen</b><span>Ctrl + Alt + L</span></button>
+  <button class="tile" data-k="logout"><b>Log out</b><span>Closes your windows</span></button>
+  <button class="tile" data-k="restart"><b>Restart</b><span>Loads Claude OS again</span></button>
   <button class="tile" data-k="desk"><b>New desktop</b><span>${WM.ndesk} of 4 in use</span></button>
   <button class="tile wide" data-k="wall"><b>Wallpaper</b><span>${esc(settings.wall)}, tap for the next one</span></button>
   <label class="tile wide"><b>Volume</b><input type="range" min="0" max="100" value="${Math.round(SND.master*100)}" aria-label="Volume"></label>
@@ -311,6 +315,8 @@ function drawCC(){
   if(k==='wall'){const ks=Object.keys(WALLS);settings.wall=ks[(ks.indexOf(settings.wall)+1)%ks.length]}
   if(k==='snd'){SND.on?stopSounds():playMix('focus')}
   if(k==='lock'){lockNow();return}
+  if(k==='logout'){closeMenus();logOut();return}
+  if(k==='restart'){restartOS();return}
   if(k==='desk'){closeMenus();addDesk();return}
   saveSettings();drawCC();};
  $('input',p).oninput=e=>setMaster(e.target.value/100);

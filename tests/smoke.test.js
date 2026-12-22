@@ -18,6 +18,8 @@ async function boot(){
   page.on('console',m=>{if(m.type()==='error'&&!/fonts\.(googleapis|gstatic)|net::ERR/.test(m.text()))errors.push(m.text())});
   await page.goto(URL);
   await page.waitForFunction(()=>typeof openApp==='function'&&!document.querySelector('#boot:not(.gone)')?.offsetParent,null,{timeout:15000}).catch(()=>{});
+  // A fresh profile is asked to set up a login first.
+  await page.locator('#lock').getByRole('button',{name:'Skip for now'}).click({timeout:5000});
   await page.waitForTimeout(800);
   // The welcome tour opens a moment after boot on a fresh profile; close it so it cannot cover a test later.
   await page.locator('#tour.on').waitFor({timeout:5000}).then(()=>page.getByRole('button',{name:'Skip'}).first().click()).catch(()=>{});
@@ -584,8 +586,8 @@ test('lock screen: PIN is stored with PBKDF2, wrong PIN fails, an old-style PIN 
   const {page,errors}=await boot();
   const unlockWith=async pin=>{await page.locator('#lock.on input').fill(pin);await page.locator('#lock.on input').press('Enter');await page.waitForTimeout(800)};
   await page.evaluate(()=>openApp('set',{page:'profile'}));
-  const f=page.locator('.win.top form.pinf');await f.waitFor();
-  await f.locator('input').fill('2468');await f.locator('input').press('Enter');
+  await page.locator('.win.top').getByRole('button',{name:'Set a password…'}).click();const d=page.locator('dialog.osd');
+  await d.locator('[data-pw]').fill('2468');await d.locator('[data-pw2]').fill('2468');await d.getByRole('button',{name:'Save'}).click();await d.getByRole('button',{name:'I saved it'}).click();
   await page.waitForFunction(()=>settings.pin.startsWith('pbkdf2$'));
   const stored=await page.evaluate(()=>settings.pin);
   assert.match(stored,/^pbkdf2\$310000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
@@ -882,7 +884,7 @@ test('Dropping a folder from the computer keeps it whole, lands where it was dro
   // Opened from disk, the folder cannot be read: say so, and add nothing.
   const cdp0=await page.context().newCDPSession(page);for(const type of ['dragEnter','dragOver','drop'])await cdp0.send('Input.dispatchDragEvent',{type,x:600,y:500,data:{items:[],files:[trip],dragOperationsMask:1}});
   await page.locator('.toast',{hasText:'did not let Claude OS read this folder'}).waitFor();assert.equal(await page.evaluate(()=>folders().length),0);
-  await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?test`);await page.waitForFunction(()=>window.__os&&document.querySelector('#dock button'));await page.waitForTimeout(500);errors.length=0;
+  await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?test`);await page.locator('#lock').getByRole('button',{name:'Skip for now'}).click();await page.waitForTimeout(500);errors.length=0;
   await page.evaluate(()=>{for(const w of [...__os.WM.wins.values()])closeWin(w);settings.widgets=false;saveSettings();put({id:'t0',type:'folder',name:'Trip'});put({id:'w0',type:'folder',name:'Work'})});await page.waitForTimeout(300);
   // A real drag from outside the page.
   const cdp=await page.context().newCDPSession(page);
@@ -1018,4 +1020,55 @@ test('Open with: an app opens the files it says it can, may read just those, and
   assert.equal(await page.evaluate(()=>openersFor(visibleFiles().find(f=>f.system)).length),0);
   assert.deepEqual(await page.evaluate(()=>{const a=__os.S.items.get('m3');return [readApp(standaloneApp(a)).opens,readCode(shareCode(a)).opens]}),[['png'],['png']]);
   assert.deepEqual(errors,[]);await page.close();
+});
+
+test('login: first-time setup, asked for at every start, recovery code, log out, and nothing behind it can be reached',async()=>{
+  const page=await (await browser.newContext({viewport:{width:1366,height:850}})).newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(URL);const L=page.locator('#lock'),on=()=>page.evaluate(()=>LOCK.on),type=async v=>{await L.locator('.lp').fill(v);await L.locator('.lp').press('Enter');await page.waitForFunction(()=>!lockBusy)};
+  await L.locator('[data-nm]').fill('Asha');
+  const make=async(a,b,h)=>{await L.locator('[data-pw]').fill(a);await L.locator('[data-pw2]').fill(b);await L.locator('[data-hint]').fill(h);await L.getByRole('button',{name:'Create login'}).click();return page.locator('.lerr').textContent()};
+  assert.match(await make('abc','abc',''),/at least 4/);assert.match(await make('mango tree','mango',''),/do not match/);assert.match(await make('mango tree','mango tree','it is Mango Tree'),/gives the password away/);
+  await L.locator('[data-hint]').fill('garden');await L.getByRole('button',{name:'Create login'}).click();
+  const code=await L.locator('.lrc').textContent();assert.match(code,/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  await L.getByRole('button',{name:'I saved it'}).click();assert.equal(await on(),false);
+  assert.ok(!(await page.evaluate(()=>JSON.stringify(settings)+backupJSON())).match(new RegExp('mango|'+code+'|'+code.replace(/-/g,''),'i')),'neither the password nor the code is kept');
+  assert.ok(!(await page.evaluate(()=>backupJSON())).includes('garden'));
+  // Every start asks, before the desktop is shown. The tour and Claude wait until the person is in.
+  await page.waitForTimeout(600);await page.reload();await L.locator('.lp').waitFor();
+  assert.equal(await L.locator('.ln').textContent(),'Asha');assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#bar')).opacity),'0');
+  await page.waitForTimeout(3600);assert.equal(await page.locator('#tour.on').count(),0);assert.equal(await page.evaluate(()=>__os.WM.wins.size),0);
+  for(let i=0;i<8;i++){await page.keyboard.press('Tab');assert.ok(await page.evaluate(()=>document.activeElement===document.body||!!document.activeElement.closest('#lock')),'Tab stays on the login screen')}
+  await page.keyboard.press('Control+k');await page.evaluate(()=>osDialog('x','<p>later</p>'));assert.equal(await page.locator('dialog[open]').count(),0,'a dialog waits');
+  await L.getByRole('button',{name:'Show hint'}).click();assert.equal(await L.locator('.lm').textContent(),'Hint: garden');
+  await type('wrong');assert.match(await L.locator('.lm').textContent(),/not right/);assert.equal(await on(),true);
+  await type('mango tree');assert.equal(await on(),false);await page.locator('dialog[open]').waitFor();await page.evaluate(()=>document.querySelector('dialog').close());
+  await page.waitForFunction(()=>__os.WM.wins.size===1);
+  // Log out closes the windows. Five wrong tries mean a wait, which a reload does not reset.
+  await page.locator('#tour.on').waitFor();await page.getByRole('button',{name:'Skip'}).click();
+  await page.locator('#ub').click();await page.locator('#ctx button',{hasText:'Log out'}).click();await page.locator('dialog.osd [data-a=ok]').click();
+  assert.deepEqual(await page.evaluate(()=>[LOCK.on,__os.WM.wins.size]),[true,0]);
+  for(let i=0;i<5;i++)await type('no'+i+'no');assert.match(await L.locator('.lm').textContent(),/Too many tries/);
+  await page.reload();await L.locator('.lp').waitFor();await type('mango tree');assert.equal(await on(),true,'still waiting');
+  await page.evaluate(()=>triesClear());
+  // Forgotten: the recovery code lets the person in and asks for a new password.
+  await L.getByRole('button',{name:'Forgot password?'}).click();await type('AAAA-BBBB-CCCC');assert.equal(await on(),true);
+  await type(code.toLowerCase().replace(/-/g,' '));assert.equal(await on(),false);
+  const d=page.locator('dialog.osd');await d.locator('[data-pw]').fill('5555');await d.locator('[data-pw2]').fill('5555');await d.getByRole('button',{name:'Save'}).click();assert.notEqual(await d.locator('.lrc').textContent(),code);await d.getByRole('button',{name:'I saved it'}).click();
+  // Changing or removing it needs the current one.
+  await page.evaluate(()=>removePassword());await d.locator('[data-cur]').fill('0000');await d.getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>/not right/.test(document.querySelector('dialog .lerr').textContent));
+  assert.ok(await page.evaluate(()=>!!settings.pin));await d.locator('[data-cur]').fill('5555');await d.getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>!settings.pin);
+  assert.deepEqual(errors,[]);await page.context().close();
+});
+
+test('login: with a slow account the desktop stays covered until the password is asked for',async()=>{
+  const page=await (await browser.newContext()).newPage();await page.goto(URL);
+  const pin=await page.evaluate(()=>pinHash('4321'));
+  await page.evaluate(()=>{localStorage.clear();localStorage.setItem('claude-os-login','1')});
+  await page.addInitScript(pin=>{const doc=()=>({set:async()=>{},delete:async()=>{},get:async()=>({exists:false,data:()=>null}),onSnapshot(){return ()=>{}}});
+    const col={doc,onSnapshot(f){setTimeout(()=>{const d={id:'settings',data:()=>({type:'settings',pin,lockStart:true,name:'Ravi',toured:true,loginAsked:true})};f({metadata:{fromCache:false},docs:[d],docChanges:()=>[{type:'added',doc:d}]})},5500);return ()=>{}}};
+    window.claude={use:async k=>k==='db'?{collection:()=>col}:k==='user'?{id:async()=>'u1'}:null}},pin);
+  await page.reload();await page.waitForTimeout(4700);
+  assert.equal(await page.locator('#boot:not(.off)').count(),1,'the start-up picture is still up');assert.equal(await page.evaluate(()=>LOCK.on),false);
+  await page.waitForFunction(()=>LOCK.on);assert.equal(await page.locator('#lock .ln').textContent(),'Ravi');
+  await page.locator('#lock .lp').fill('4321');await page.locator('#lock .lp').press('Enter');await page.waitForFunction(()=>!LOCK.on);await page.context().close();
 });

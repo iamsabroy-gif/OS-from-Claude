@@ -23,7 +23,8 @@ const appWants=html=>/\bOS\b/.test(html)?APP_WANTS.filter(w=>w[0].test(html)).ma
 
 function osDialog(label,html){const d=el('dialog','osd');d.setAttribute('aria-label',label);d.innerHTML=html;document.body.append(d);
  // Typing here must not reach the desktop's shortcuts.
- d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('close',()=>d.remove());d.showModal();return d}
+ d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('close',()=>d.remove());// Never over the login screen: it would block it.
+ if(LOCK.on)LOCK.after.push(()=>d.showModal());else d.showModal();return d}
 // Show what an app is and let the person decide. Gives the installed app, 'file' to keep it as a plain file, or null.
 function reviewApp(a,{asFile=false}={}){return new Promise(res=>{
  const same=all('miniapp').find(x=>x.name.toLowerCase()===a.name.toLowerCase()),wants=appWants(a.html),by=[a.author&&'By '+a.author,a.version&&'version '+a.version,fmtSize(a.html.length)].filter(Boolean).join(' · ');let out=null;

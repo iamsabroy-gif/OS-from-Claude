@@ -38,6 +38,7 @@
  <button id="search" aria-label="Search or ask Claude"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.5-4.5"/></svg></button>
  <button id="ccb" aria-label="Control centre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></button>
  <button id="nb" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0v4l2 3H4l2-3z"/><path d="M10 20a2 2 0 004 0"/></svg></button>
+ <button id="ub" class="hide-s" aria-label="Account" aria-haspopup="menu" title="You: lock, log out, restart"><span class="face" aria-hidden="true"></span></button>
  <button id="clock" aria-label="Open calendar"></button>
 </nav>
 
@@ -59,7 +60,15 @@
 <div id="pk" class="panel" role="dialog" aria-label="Pocket"></div>
 <div id="np" class="panel" aria-label="Notifications"></div>
 
-<div id="lock" aria-label="Lock screen" role="dialog"><div class="lk"><div class="lt"></div><div class="ld" style="font-size:20px;font-weight:600"></div><div class="av"></div><b class="ln" style="font-size:20px"></b><form class="lf"><input type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" aria-label="PIN" maxlength="8"></form><button class="lu" type="button">Unlock</button><small class="lm" style="opacity:.85;min-height:18px"></small></div></div>
+<div id="lock" aria-label="Login" role="dialog" aria-modal="true" tabindex="-1">
+ <div class="lk"><div class="ltop"><div class="ld"></div><div class="lt"></div></div>
+  <div class="lme"><span class="face" aria-hidden="true"></span><b class="ln"></b>
+   <form class="lf"><input class="lp" type="password" autocomplete="off" maxlength="64"><button aria-label="Log in">→</button></form>
+   <button class="lu" type="button">Log in</button><small class="lm" role="status"></small>
+   <div class="lx"><button type="button" data-l="hint">Show hint</button><button type="button" data-l="forgot">Forgot password?</button></div></div>
+  <div class="lb"><button type="button" data-l="restart">Restart</button></div></div>
+ <div class="ls" hidden></div>
+</div>
 <div id="spot" role="dialog" aria-label="Launcher">
  <div class="box">
   <input id="spotq" role="combobox" aria-controls="spotl" aria-expanded="false" aria-autocomplete="list" placeholder="Search apps, files, notes, tasks and chats, or ask Claude" autocomplete="off" aria-label="Search">
@@ -95,6 +104,7 @@
 <script src="js/windows.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/menubar.js"></script>
+<script src="js/login.js"></script>
 <script src="js/desktop.js"></script>
 <script src="js/keyboard.js"></script>
 <script src="js/desktop-icons.js"></script>

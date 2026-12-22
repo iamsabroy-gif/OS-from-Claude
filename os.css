@@ -295,15 +295,27 @@ html.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!importan
 #desks{display:flex;gap:2px;margin-left:6px}#desks button{min-width:26px;justify-content:center;font-size:13px;font-weight:600;padding:3px 7px}
 #desks button.cur{background:var(--acc);color:#fff}
 .win.off{display:none}
-#lock{position:fixed;inset:0;z-index:99990;display:none;place-items:center;color:#fff;background:rgba(14,13,16,.62);backdrop-filter:blur(30px) saturate(1.2);-webkit-backdrop-filter:blur(30px) saturate(1.2)}
-#lock.on{display:grid}
-html.lite #lock{background:rgba(20,19,18,.94)}
-#lock .lk{display:grid;justify-items:center;gap:10px;text-align:center;text-shadow:0 2px 12px rgba(0,0,0,.35);padding:20px}
-#lock .lt{font-size:min(110px,22vw);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-#lock .av{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:32px;font-weight:800;margin-top:28px;box-shadow:0 6px 24px rgba(0,0,0,.3);text-shadow:none}
-#lock input{width:210px;text-align:center;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:9px 14px;font-size:18px;letter-spacing:.3em}
-#lock input::placeholder{color:rgba(255,255,255,.75);letter-spacing:normal}
-#lock button{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:999px;padding:8px 20px;min-height:38px}
+#lock{position:fixed;inset:0;z-index:99990;display:none;color:#fff;background:rgba(18,12,14,.42);backdrop-filter:blur(12px) saturate(1.15);-webkit-backdrop-filter:blur(12px) saturate(1.15);overflow:auto;outline:none}
+#lock.on{display:grid;animation:lockin .25s}@keyframes lockin{from{opacity:0}}
+html.lite #lock{background:rgba(18,12,14,.62)}
+html.locked body>:not(#lock):not(#wall):not(#boot){opacity:0!important;pointer-events:none!important}
+.face{border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;width:96px;height:96px;font-size:40px}
+#lock [hidden]{display:none!important}
+#lock .lk{display:grid;grid-template-rows:auto 1fr auto;justify-items:center;text-align:center;min-height:100%;padding:min(9vh,80px) 20px 24px;text-shadow:0 1px 10px rgba(0,0,0,.4)}
+#lock .ld{font-size:20px;font-weight:600}#lock .lt{font-size:min(104px,21vw);font-weight:800;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#lock .lme{display:grid;justify-items:center;align-content:end;gap:10px;padding:24px 0 min(7vh,60px)}
+#lock .lme .face{box-shadow:0 8px 28px rgba(0,0,0,.35);text-shadow:none}#lock .ln{font-size:20px;overflow-wrap:anywhere}
+#lock .lf{position:relative}#lock .lp{width:250px;border:1px solid rgba(255,255,255,.5);background:rgba(20,14,16,.45);color:#fff;border-radius:999px;padding:9px 46px 9px 18px;font-size:16px}
+#lock .lp::placeholder{color:rgba(255,255,255,.8)}
+#lock .lk button{background:rgba(20,14,16,.4);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:999px;padding:7px 18px;min-height:36px}#lock .lk button:hover{background:rgba(255,255,255,.24)}
+#lock .lf button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:32px;height:32px;min-height:0;padding:0;font-size:17px;background:rgba(255,255,255,.22)}
+#lock .lk :focus-visible{outline:2px solid #fff;outline-offset:2px}
+#lock .lm{min-height:20px;font-size:14px}#lock .lx{display:flex;gap:8px;min-height:36px}#lock .lx button{background:none;border-color:transparent;font-size:14px;padding:6px 12px}
+#lock .ls{place-self:center;width:min(440px,calc(100vw - 24px));margin:16px 0;background:var(--solid);color:var(--ink);border-radius:20px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.4)}
+.lform,#lock .ls{display:grid;gap:12px}.lform h2,#lock .ls h2{margin:0;font-size:21px}.lform p,#lock .ls p{margin:0;font-size:14px}.lform label:not(.btn){display:grid;gap:4px;font-weight:600;font-size:14px}.lform label small{font-weight:400}.lform .inp{width:100%}
+.lwho{display:flex;gap:14px;align-items:center}.lwho .face{width:64px;height:64px;font-size:27px}.lerr{color:light-dark(#b3261e,#ffb4ab);min-height:20px}.lform .osb,#lock .osb{margin-top:0}
+.lrc{display:block;text-align:center;font:600 22px 'JetBrains Mono',monospace;letter-spacing:.04em;background:var(--track);border-radius:12px;padding:16px 8px;user-select:all}
+#bar #ub{padding:0 6px}#ub .face{width:21px;height:21px;font-size:11.5px}
 .bad{animation:shake .3s}
 @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 #spot li .sub{display:block;font-size:12px;color:var(--mut);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -1,6 +1,6 @@
 // Claude OS · apps/settings.js · App: settings.
 // Classic script: shares top-level names with the other files. index.html loads them in a fixed order.
-const PAGES=[['general','General','about','#6b675f'],['profile','Profile and lock','user','#1f9d6e'],['appearance','Appearance','paint','#8a5cf6'],['storage','Storage','files','#2f7ae5'],['claude','Claude','claude','var(--acc)'],['notifications','Notifications','about','#e04a3a'],['sound','Sound','sounds','#1f9d6e'],['keys','Keyboard','term','#2b2926'],['sync','Sync and devices','browser','#2f7ae5'],['desktop','Desktop app','computer','#4a5568'],['backup','Backup and export','files','#0f8a8a']];
+const PAGES=[['general','General','about','#6b675f'],['profile','Profile and login','user','#1f9d6e'],['appearance','Appearance','paint','#8a5cf6'],['storage','Storage','files','#2f7ae5'],['claude','Claude','claude','var(--acc)'],['notifications','Notifications','about','#e04a3a'],['sound','Sound','sounds','#1f9d6e'],['keys','Keyboard','term','#2b2926'],['sync','Sync and devices','browser','#2f7ae5'],['desktop','Desktop app','computer','#4a5568'],['backup','Backup and export','files','#0f8a8a']];
 APPS.set={id:'set',name:'Settings',icon:'set',bg:'#6b675f',w:780,h:600,render(W,args){
  let page=args.page||'general',armed=false,est=null,bk='',pend=null;
  W.body.innerHTML=`<div class="setw"><nav>${PAGES.map(([k,l,ic,bg])=>`<button data-p="${k}">${tile({bg,icon:ic})}${l}</button>`).join('')}</nav><div class="set"></div></div>`;
@@ -8,14 +8,15 @@ APPS.set={id:'set',name:'Settings',icon:'set',bg:'#6b675f',w:780,h:600,render(W,
  navigator.storage?.estimate?.().then(e=>{est=e;draw()}).catch(()=>{});
  const seg=(key,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-set="${key}" data-v="${v}" class="${String(settings[key])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
  const P={...setPages27(seg),privacy:privacyPage,
-  profile:()=>`<h2>Profile and lock</h2>
-   <div class="card"><div class="row"><b>Your name</b><input class="inp" data-name value="${esc(settings.name)}" placeholder="Shown on the lock screen and in greetings" aria-label="Your name" maxlength="40" style="flex:1;max-width:330px"></div>
+  profile:()=>`<h2>Profile and login</h2>
+   <div class="card"><div class="row"><b>Your name</b><input class="inp" data-name value="${esc(settings.name)}" placeholder="Shown on the login screen and in greetings" aria-label="Your name" maxlength="40" style="flex:1;max-width:330px"></div>
     <div class="row"><b>Avatar colour</b><div class="accs">${ACCENTS.map(a=>`<button data-av="${a}" aria-label="Avatar colour ${a}" class="${(settings.avatar||ACCENTS[0])===a?'on':''}" style="background:${a}"></button>`).join('')}</div></div></div>
-   <div class="card"><div class="row"><div><b>PIN</b><div class="mut" style="font-size:13px">${settings.pin?'A PIN is set.':'No PIN yet.'} Use 4 to 8 digits. The lock keeps people off your screen; it does not encrypt your files.</div></div><form class="pinf" style="display:flex;gap:6px;flex-wrap:wrap"><input class="inp" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="New PIN" aria-label="New PIN" style="width:130px" required><button class="btn pri">${settings.pin?'Change':'Set PIN'}</button>${settings.pin?'<button type="button" class="btn" data-act="rmpin">Remove</button>':''}</form></div>
+   <div class="card"><div class="row"><b>Picture</b><span style="display:flex;gap:8px;align-items:center"><span class="face" style="width:44px;height:44px;font-size:19px"></span><label class="btn">Choose…<input type="file" accept="image/*" data-photo hidden></label>${settings.photo?'<button class="btn" data-act="rmphoto">Remove</button>':''}</span></div></div>
+   <div class="card"><div class="row"><div><b>Password</b><div class="mut" style="font-size:13px">${settings.pin?(settings.pinRec?'A password is set. A new one also gives you a new recovery code.':'A PIN is set, without a recovery code. Change it to get one.'):'No password yet.'}</div></div><span style="display:flex;gap:6px">${settings.pin?'<button class="btn" data-act="rmpin">Remove…</button>':''}<button class="btn pri" data-act="pw">${settings.pin?'Change…':'Set a password…'}</button></span></div>
+    ${settings.pin?`<div class="row"><b>Ask when Claude OS opens</b>${seg('lockStart',[[true,'On'],[false,'Off']])}</div>`:''}
     <div class="row"><b>Lock when idle</b>${seg('autolock',[[0,'Never'],[5,'5 min'],[15,'15 min'],[30,'30 min']])}</div>
-    <div class="row"><b>Lock when Claude OS opens</b>${seg('lockStart',[[false,'Off'],[true,'On']])}</div>
-    <div class="row"><span>Lock now (Ctrl + Alt + L)</span><button class="btn" data-act="lock">Lock</button></div>
-    <p class="mut" style="margin:0;font-size:13px">The lock screen keeps your desktop private from people who can see your screen. Each person who opens Claude OS with their own Claude account already gets their own private desktop, files and chats.</p></div>`,
+    <div class="row"><span>Lock now (Ctrl + Alt + L), or log out and close every window</span><span style="display:flex;gap:6px"><button class="btn" data-act="lock">Lock</button><button class="btn" data-act="logout">Log out…</button></span></div>
+    <p class="mut" style="margin:0;font-size:13px">The login keeps people off your screen. It does not encrypt your files. Each person who opens Claude OS with their own Claude account already gets their own private desktop, files and chats.</p></div>`,
   general:()=>{const u=driveUsage();return `<h2>General</h2>
    <div class="card" style="grid-template-columns:auto 1fr;align-items:center;gap:16px">${tile(APPS.claude).replace('class="ico"','class="ico" style="width:64px;height:64px;border-radius:18px;background-color:var(--acc)"')}<div><b style="font-size:20px">Claude OS 2.9</b><div class="mut">A desktop where the assistant can actually do things.</div></div></div>
    <div class="card"><div class="row"><div><b>Take the tour</b><div class="mut" style="font-size:13px">A one-minute walk through the desktop.</div></div><button class="btn" data-act="tour">Start tour</button></div></div>
@@ -82,13 +83,13 @@ APPS.set={id:'set',name:'Settings',icon:'set',bg:'#6b675f',w:780,h:600,render(W,
    ${SHORTCUTS.map(([g,l])=>`<div class="card"><b>${esc(g)}</b><dl class="kv">${l.map(([k,d])=>`<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join('')}</dl></div>`).join('')}
    <p class="mut" style="margin:0;font-size:13px">${SHORTCUT_TIPS.map(esc).join(' ')}</p>`
  };
- const draw=()=>{if(box.contains(document.activeElement)&&document.activeElement.matches('input:not([type=file]),textarea'))return;$$('button',nav).forEach(b=>b.classList.toggle('on',b.dataset.p===page));box.innerHTML=P[page]();if(page==='desktop')wireInstall(box);W.title('Settings · '+PAGES.find(x=>x[0]===page)[1])};
+ const draw=()=>{if(box.contains(document.activeElement)&&document.activeElement.matches('input:not([type=file]),textarea'))return;$$('button',nav).forEach(b=>b.classList.toggle('on',b.dataset.p===page));box.innerHTML=P[page]();$$('.face',box).forEach(drawFace);if(page==='desktop')wireInstall(box);W.title('Settings · '+PAGES.find(x=>x[0]===page)[1])};
  nav.onclick=e=>{const b=e.target.closest('button');if(b){page=b.dataset.p;armed=false;draw()}};
  box.oninput=e=>{if(e.target.dataset.vol!=null)setMaster(e.target.value/100);if(e.target.dataset.acc!=null)document.documentElement.style.setProperty('--acc',e.target.value)};
  box.onsubmit=async e=>{e.preventDefault();const i=$('input',e.target);
   if(e.target.matches('.memf')){if(i.value.trim()){remember(i.value,'you');i.value=''}i.blur();setTimeout(draw,30);return}
-  if(e.target.matches('.devf')){const me='dev-'+DEV_ID.replace(/[^\w-]/g,''),d=S.items.get(me);if(d&&i.value.trim()){put({...d,name:i.value.trim().slice(0,40),custom:true});toast('Device renamed.',APPS.set)}i.blur();setTimeout(draw,30);return}if(!i||!/^\d{4,8}$/.test(i.value)){toast('Use 4 to 8 digits for the PIN.',APPS.set);return}settings.pin=await pinHash(i.value);i.value='';i.blur();saveSettings();toast('PIN saved. Lock with Ctrl + Alt + L.',APPS.set)};
- box.onchange=e=>{if(e.target.dataset.name!=null){settings.name=e.target.value.trim().slice(0,40);saveSettings();tick()}if(e.target.dataset.acc!=null){settings.acc=e.target.value;saveSettings();e.target.blur()}if(e.target.dataset.wallup!=null){setWallpaperFile(e.target.files[0]);e.target.value=''}
+  if(e.target.matches('.devf')){const me='dev-'+DEV_ID.replace(/[^\w-]/g,''),d=S.items.get(me);if(d&&i.value.trim()){put({...d,name:i.value.trim().slice(0,40),custom:true});toast('Device renamed.',APPS.set)}i.blur();setTimeout(draw,30);return}};
+ box.onchange=e=>{if(e.target.dataset.name!=null){settings.name=e.target.value.trim().slice(0,40);saveSettings();tick()}if(e.target.dataset.acc!=null){settings.acc=e.target.value;saveSettings();e.target.blur()}if(e.target.dataset.photo!=null){setPhoto(e.target.files[0]).then(draw);e.target.value=''}if(e.target.dataset.wallup!=null){setWallpaperFile(e.target.files[0]);e.target.value=''}
   if(e.target.dataset.restore!=null){const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(d?.app!=='Claude OS'||!Array.isArray(d.items))throw 0;pend={t,n:d.items.length};bk=''}catch(x){pend=null;bk='That file is not a Claude OS backup.'}draw()})}};
  box.onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.w)settings.wall=b.dataset.w;if(b.dataset.a)settings.acc=b.dataset.a;
@@ -113,7 +114,10 @@ APPS.set={id:'set',name:'Settings',icon:'set',bg:'#6b675f',w:780,h:600,render(W,
   if(a==='local'){(async()=>{if(DESK.perm['full-access']!=='granted')await deskAsk(['full-access']);if(DESK.perm['full-access']!=='granted'){say('Saving to this computer needs file access.');return}const dir='~/Documents/Claude OS Backup/'+stamp;say('Saving…');try{let n=0;for(const en of exportEntries()){const p2=dir+'/'+en.name;await DESK.api.fs.mkdir(p2.replace(/\/[^/]+$/,''),{recursive:true});await DESK.api.fs.writeFile(p2,en.data);n++}say(`Saved ${n} files to ${dir}.`);DESK.api.shell.showItemInFolder(dir).catch(()=>{})}catch(x){say(String(x.message||x))}})();return}
   if(a==='restore2'&&pend){try{const n=restoreBackup(pend.t);pend=null;bk='Restored '+n+' items.'}catch(x){bk=x.message}draw();return}
   if(a==='lock'){lockNow();return}
-  if(a==='rmpin'){settings.pin='';settings.lockStart=false;saveSettings();toast('PIN removed.',APPS.set);return}
+  if(a==='rmpin'){removePassword();return}
+  if(a==='pw'){passwordDialog();return}
+  if(a==='logout'){logOut();return}
+  if(a==='rmphoto'){settings.photo='';saveSettings();draw();return}
   if(a==='clean'){if(!armed){armed=true;draw();return}armed=false;all('task').filter(t=>t.done).forEach(t=>remove(t.id))}
   if(a==='restore')settings.hidden=[];
   if(b.dataset.dk){const ids=[...dockIds()],k=b.dataset.id,i=ids.indexOf(k),d=b.dataset.dk;if(d==='add')ids.push(k);if(d==='rm'&&i>=0)ids.splice(i,1);if(d==='up'&&i>0)[ids[i-1],ids[i]]=[ids[i],ids[i-1]];if(d==='down'&&i>=0&&i<ids.length-1)[ids[i+1],ids[i]]=[ids[i],ids[i+1]];settings.dock=ids;saveSettings();return}
