@@ -4,10 +4,10 @@
     "title": "Claude OS",
     "url": "https://claude.ai/artifact/EikZd8r6EsSWuijmu5J8jp"
   },
-  "synced_version": "1797939379-8591",
+  "synced_version": "1797939988-9489",
   "files": {
     "index.html": "df7b140b66630c9f24b8c9a7513a24e6d3047ba3388c2447f3ae65a6e08da5e6",
-    "os.css": "03f637507924a147af073a07ddae76b9df297aca15e7378559781987b99be709",
+    "os.css": "904a948f4e5e074b6d35daca02f139d5bf70512aacd331673a983f361efa1c07",
     "js/core.js": "7504f6b8aff581e0202a409485325b3eff2090608083b5702770a779a9e3dc73",
     "js/claude.js": "a891f8f34b21b8d4c86bb21e1a5d41f6447cc99c3ed4d7053a62cd0e7a4753d4",
     "apps/terminal.js": "d7546885530d02b301350b3e8357f0dd82fcaad4b18915e2e397ef85f0ba9e9d",
@@ -50,7 +50,7 @@
     "js/import.js": "9e78f248cb4c1d386608ad898539295bd3438fde6a698bac5c516d0cb219e28d",
     "apps/history.js": "e52165c3f771b26be9b27cb2fe4a90321ab12833fc2a1c8988bee7f64546f1b9",
     "js/connectors.js": "e45392ac09888c7494716bf4d3d92d8318fea1a604e6ca6bb50bb2b478222a20",
-    "apps/help.js": "84dc3673c56b019e84ca1dfbdc9e4eeb053e0dc70f1f387ae88fee6a84544eed",
+    "apps/help.js": "5174bc6cc346b9e3e50afc8e5861181cfb47f7a43d5cc7d911d3e457fece6005",
     "js/privacy.js": "b4eb8d1965829330831bd48c2c28c84f00b2980d5ce2c2934380b361fd87e734",
     "js/sync.js": "d299006897f79d64f97a9debc4ecadd270e19dd47d37bd2974c9884b76d9ee7b",
     "js/memory.js": "997dd9da12309a74dc9bf6aadf1ac860890732ce3bd9d2fc6cb4582c36866181",
@@ -73,6 +73,6 @@
     "js/app-install.js": "74ae0caf78cf4f66b5a295e6b13204ea405889afe25292b4b2cf7b97640cec5b",
     "js/login.js": "f3be13d1847202d06e5507fff9eaa053fc16375618df96dd8aa42b527f152cec",
     "js/guard.js": "b5a0847b55a51d1a82b4b165c396a0abdd376516d36d4c39814c9b4ac683fbf3",
-    "js/sites.js": "5cc1e11e931062fe865504799e6c63b5ec72edd9a508bec0e43bcaaa9469ba13"
+    "js/sites.js": "fba5d5743761d643e73ad8c95e176524d5f2ed6d9b233c85c9cc4c8a3710b5ac"
   }
 }
