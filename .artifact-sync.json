@@ -4,14 +4,14 @@
     "title": "Claude OS",
     "url": "https://claude.ai/artifact/EikZd8r6EsSWuijmu5J8jp"
   },
-  "synced_version": "1797922706-8397",
+  "synced_version": "1797923739-9e85",
   "files": {
-    "index.html": "12fd7ce2ff2abb356740f27c33ee93763061d9ac95a3823b38ea32da25e47e69",
-    "os.css": "34b8dad4981014b5d687fe9caab8cb4ac30825e4259a45b75c46c0badd375998",
-    "js/core.js": "dd840688de0c78ef40c0b2fe98146864e3b350e16eef17b1aa1cac1364537130",
+    "index.html": "bf183d3a71d0c7cc622de31c0aeb3270e5e6dcc1ecfff99523f24d4508e52506",
+    "os.css": "385f348f820629e6684b420f0d10e78f5fede29ce76fb9f79d1ef5682c5ce5ea",
+    "js/core.js": "2a62a84273db2f09895035348e6966c7cc69428982d5ef12b91e103aeb090ce6",
     "js/claude.js": "36ece70e18f37f8a513558d64848a0c525176e47a848a7dadb8da863adbc6082",
     "apps/terminal.js": "34495b776d325c7dfb6d482315dbf48e660368865ccc1f92b3046228f4ab64d1",
-    "apps/files.js": "dd51e89f6035669b54a1816de5dd60161b4b8b670382bbc1c11171f74ba80e37",
+    "apps/files.js": "6178efa28ca4cfd932a1043d91acbe4a707d6e78acf975f590abbb6b13fb60b6",
     "apps/preview.js": "179818aef6fee52883915021ee33c6ef2bc75df09a965657fd3dbe048d76d226",
     "apps/editor.js": "5494235cf0776c0879a2dfb5783391a4ce9cb1e5cf0cabaace826299e7735d54",
     "apps/tasks.js": "b5667dd501d57766f77c680c912f8dea9d51639e90f123eae17ee011eb3d1172",
@@ -32,9 +32,9 @@
     "apps/settings.js": "d39a417f4c9a3faa04b743f42c3a91c407d641a635cc7d0d647317e807d23090",
     "js/window-switcher.js": "2f524c61fa545d660390fe1067c2b07f39bc27b550c2f0e2ec3605e47b22935f",
     "js/windows.js": "a72fb34cc710905bad2453536904478ac7254ab981652d789e724dd39b3e1215",
-    "js/desktop.js": "b6439aa90fb8d4ff0927d69ea62e0373d9167e07c94ba11392182a34009437ec",
+    "js/desktop.js": "4ddfe5afa67e3150a42d38616405fe8616f92418ea8a49af41a129492979895d",
     "js/keyboard.js": "b3b64fb04753afb2478e1a85f9d226cfaa2d9161a74ac3d80869ea00c0fc7bed",
-    "js/desktop-icons.js": "66d9c81f03e262440a614f5a0ac1834c1a08056100a56e6a8b1e49cde2f381d7",
+    "js/desktop-icons.js": "510c002cb5eac54df329f73ab1faf5982daac0f87cf882fe96fb471f0853679a",
     "js/languages.js": "d289dd970eaebf94058c485137fbb8937f6ae290bed1534192a3c8b978815323",
     "js/accessibility.js": "7bdc5e95542972d63e7ff6596d187a148325b5b27a08ace74b9d15e2c1959ed1",
     "apps/automations.js": "7ba28f53aad96db19ee472a8de3b2960f98fa628881c66088fe6315c3a16a5d7",
@@ -47,10 +47,10 @@
     "apps/recorder.js": "a572e728be94faa9da27c359686ebeb59c776dfe2db5c134a5547cfa9caf93d7",
     "apps/developer.js": "93ea47d2a723a681ecae3ca3971fd0dafd000f9394c214fd03ffaf8f4954dd08",
     "js/settings-pages.js": "19c2dadec05d7599e58a049ab9fca60098770d9609c441c9770efd2a83579fcf",
-    "js/import.js": "ef90ce22785fce4be72012a443a2f78dcb9771dee09820282bb2b29bce6119fe",
+    "js/import.js": "cc61d0fb72ec5893c5b62a517f3412b8d7657045a6fd683a47c62ea74726f60c",
     "apps/history.js": "e52165c3f771b26be9b27cb2fe4a90321ab12833fc2a1c8988bee7f64546f1b9",
     "js/connectors.js": "e45392ac09888c7494716bf4d3d92d8318fea1a604e6ca6bb50bb2b478222a20",
-    "apps/help.js": "f4c976ed40619746f490f0e9e2498eb4877b98fd3909b3b87f75aa186b11e1e2",
+    "apps/help.js": "8cec736dcec535103847bb05e7efe04371f48f09f5e28b7fc13f084df060b08a",
     "js/privacy.js": "2434b78806bc0ad618983dbb44e82c949e94651798ee80933ca61cb07a441a0a",
     "js/sync.js": "d299006897f79d64f97a9debc4ecadd270e19dd47d37bd2974c9884b76d9ee7b",
     "js/memory.js": "74eaea048a7ce207699acecc17c03dae16184b1eb3be820819d95521169b75b0",
@@ -68,6 +68,7 @@
     "js/themes.js": "a1ca37d4e8d277da2af133681eaed4be1f4ae779cd531c58f28c3d3d34b20244",
     "js/boot.js": "0f698bfca3f4ae5229499b035428f6c3e413c634178a5524628cb40aa131d642",
     "js/motion.js": "41bba0e339342ccb84373124fb07c3c7a76a054c8e8652752db47cafa301bf29",
-    "js/menubar.js": "b7a9d3e22381d28b88693300ddeaf16d0df2c5e670a2aaa7adcdf9b08c5106cd"
+    "js/menubar.js": "b7a9d3e22381d28b88693300ddeaf16d0df2c5e670a2aaa7adcdf9b08c5106cd",
+    "js/pocket.js": "cda718a5951477e3e654a348bc1d71638ea1b06d2068191b04ad3c922f459772"
   }
 }
